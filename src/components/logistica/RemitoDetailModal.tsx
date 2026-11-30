@@ -133,6 +133,12 @@ export function RemitoDetailModal({ remitoId, onClose, onDeleted, onAnnulChanged
                 onChanged={handleAnnulChanged}
                 onDialogOpenChange={setAnnulDialogOpen}
               />
+              <RemitoCommentsSection
+                id={remito.id}
+                fetchComments={logisticaApi.getRemitoComments}
+                addComment={logisticaApi.addRemitoComment}
+                canComment={canEdit}
+              />
 
               {/* Preview imagen / PDF */}
               {remito.viewUrl ? (
@@ -201,12 +207,6 @@ export function RemitoDetailModal({ remitoId, onClose, onDeleted, onAnnulChanged
                 onPreviewOpenChange={setPhotoPreviewOpen}
               />
 
-              <RemitoCommentsSection
-                id={remito.id}
-                fetchComments={logisticaApi.getRemitoComments}
-                addComment={logisticaApi.addRemitoComment}
-                canComment={canEdit}
-              />
             </>
           )}
         </div>

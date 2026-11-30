@@ -62,6 +62,8 @@ export interface OcrDocument {
   duplicateAttempts?: number;
   /** Other remitos this one may duplicate (sent by the admin list endpoint). */
   possibleDuplicates?: RemitoDuplicateRef[];
+  /** Office comments on the remito (sent by the admin list endpoint); shown as "Comentado". */
+  commentCount?: number;
 }
 
 /**

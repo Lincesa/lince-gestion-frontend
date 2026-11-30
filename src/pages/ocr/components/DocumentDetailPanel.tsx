@@ -352,6 +352,16 @@ export function DocumentDetailPanel({
               />
             )}
 
+            {/* The backend limits comments to office users (A2), so anyone on this dashboard can comment. */}
+            {doc.type === DocumentType.REMITO && (
+              <RemitoCommentsSection
+                id={doc.id}
+                fetchComments={getDocumentComments}
+                addComment={addDocumentComment}
+                canComment
+              />
+            )}
+
             {loadingUrl ? (
               <div className="flex h-48 items-center justify-center rounded-lg border border-border bg-muted/40">
                 <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
@@ -499,16 +509,6 @@ export function DocumentDetailPanel({
                 id={doc.id}
                 fetchAttachments={getDocumentAttachments}
                 onPreviewOpenChange={setPhotoPreviewOpen}
-              />
-            )}
-
-            {/* The backend limits comments to office users (A2), so anyone on this dashboard can comment. */}
-            {doc.type === DocumentType.REMITO && (
-              <RemitoCommentsSection
-                id={doc.id}
-                fetchComments={getDocumentComments}
-                addComment={addDocumentComment}
-                canComment
               />
             )}
           </div>

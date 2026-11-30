@@ -8,6 +8,7 @@ import { RemitosFiltersBar } from '@/components/logistica/RemitosFiltersBar';
 import type { RemitoDetalle, RemitoLogistica } from '@/types/logistica.types';
 import { annulledRowClass, isRemitoAnnulled, type AnnulInfo } from '@/utils/remitoAnnul';
 import { RemitoAnnulledBadge } from '@/components/logistica/RemitoAnnulledBadge';
+import { RemitoCommentedBadge } from '@/components/logistica/RemitoCommentedBadge';
 import type { RemitoFilterOptions } from '@/types/remitos-filters.types';
 import { EMPTY_REMITO_FILTERS, hasRemitoExportFilters } from '@/types/remitos-filters.types';
 
@@ -177,6 +178,7 @@ export function RemitosListPage() {
                             <span className="text-muted-foreground italic">No se obtuvo</span>
                           )}
                           {isRemitoAnnulled(remito) && <RemitoAnnulledBadge remito={remito} />}
+                          <RemitoCommentedBadge count={remito.commentCount} />
                         </span>
                       </td>
                       <td className="px-4 py-3">

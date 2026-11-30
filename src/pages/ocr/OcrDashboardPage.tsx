@@ -40,6 +40,7 @@ import { DocumentDetailPanel } from './components/DocumentDetailPanel';
 import { formatUploader } from '@/utils/ocrUploader';
 import { annulledRowClass, isRemitoAnnulled } from '@/utils/remitoAnnul';
 import { RemitoAnnulledBadge } from '@/components/logistica/RemitoAnnulledBadge';
+import { RemitoCommentedBadge } from '@/components/logistica/RemitoCommentedBadge';
 
 type PresenceStatus = 'si' | 'duda' | 'no';
 
@@ -489,6 +490,7 @@ export function OcrDashboardPage() {
                       <span className="inline-flex flex-wrap items-center gap-1.5">
                         {formatRemitoNumber(doc)}
                         {isRemitoAnnulled(doc) && <RemitoAnnulledBadge remito={doc} />}
+                        <RemitoCommentedBadge count={doc.commentCount} />
                         <DuplicateBadge count={doc.possibleDuplicates?.length ?? 0} />
                       </span>
                     </td>

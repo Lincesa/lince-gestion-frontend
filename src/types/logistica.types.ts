@@ -16,6 +16,8 @@ export interface RemitoLogistica {
   annulledBy?: string | null;
   annulledByName?: string | null;
   annulReason?: string | null;
+  /** Office comments on the remito (sent by the list endpoint); shown as "Comentado". */
+  commentCount?: number;
 }
 
 export interface RemitoDetalle extends RemitoLogistica {
