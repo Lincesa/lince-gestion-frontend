@@ -11,7 +11,8 @@ import { Label } from '@/components/ui/Label';
 import { useCanPerform } from '@/hooks/useCanPerform';
 import { useAppSelector } from '@/store';
 import { GlobalRole, ModuleKey } from '@/types/auth.types';
-import { FilePreviewModal } from '@/pages/ocr/components/FilePreviewModal';
+import { FilePreviewModal, type PersistRotationApi } from '@/pages/ocr/components/FilePreviewModal';
+import { uploadToS3 } from '@/api/ocr';
 import type { FuelLoadPhoto, FuelLoadView, PaginatedFuelLoads, VehicleView } from '@/types/logistica.types';
 
 const PAGE_SIZE = 20;
@@ -41,6 +42,35 @@ function mapsUrl(load: FuelLoadView): string | null {
 function truckLabel(load: FuelLoadView): string {
   if (!load.vehiclePlate) return '—';
   return load.vehicleLabel ? `${load.vehiclePlate} · ${load.vehicleLabel}` : load.vehiclePlate;
+}
+
+/** The photo open in the viewer: which load and which of its two photos. */
+export interface FuelPhotoPreview {
+  loadId: string;
+  photo: FuelLoadPhoto;
+  url: string;
+}
+
+/** The list after saving a rotated photo: only that row's photo gets the fresh link. */
+export function applyRotatedFuelPhoto(
+  data: PaginatedFuelLoads | null,
+  loadId: string,
+  photo: FuelLoadPhoto,
+  url: string,
+): PaginatedFuelLoads | null {
+  if (!data) return data;
+  const field = photo === 'ticket' ? 'ticketUrl' : 'odometerUrl';
+  return { ...data, items: data.items.map((l) => (l.id === loadId ? { ...l, [field]: url } : l)) };
+}
+
+/** Saving a rotation overwrites the stored photo (Trello #95), like remitos do. */
+function fuelPhotoPersistApi(photo: FuelLoadPhoto): PersistRotationApi {
+  return {
+    downloadFile:            (id) => logisticaApi.downloadFuelLoadPhoto(id, photo),
+    requestReplaceUploadUrl: (id, contentType) => logisticaApi.requestFuelLoadPhotoReplaceUrl(id, photo, contentType),
+    confirmReplace:          (id) => logisticaApi.confirmFuelLoadPhotoReplace(id, photo),
+    uploadToS3,
+  };
 }
 
 function Thumbnail({ url, alt, onOpen }: { url: string | null; alt: string; onOpen: (url: string) => void }) {
@@ -189,7 +219,7 @@ export function FuelLoadsTable({
   onDelete,
 }: {
   items: FuelLoadView[];
-  onPreview: (url: string) => void;
+  onPreview: (preview: FuelPhotoPreview) => void;
   /** Shows a correct (km, truck) button per row when given. */
   onEdit?: (load: FuelLoadView) => void;
   /** Shows a delete button per row when given. */
@@ -269,10 +299,10 @@ export function FuelLoadsTable({
                     </div>
                   </td>
                   <td className="px-4 py-3">
-                    <Thumbnail url={load.ticketUrl} alt="Ticket" onOpen={onPreview} />
+                    <Thumbnail url={load.ticketUrl} alt="Ticket" onOpen={(url) => onPreview({ loadId: load.id, photo: 'ticket', url })} />
                   </td>
                   <td className="px-4 py-3">
-                    <Thumbnail url={load.odometerUrl} alt="Odómetro" onOpen={onPreview} />
+                    <Thumbnail url={load.odometerUrl} alt="Odómetro" onOpen={(url) => onPreview({ loadId: load.id, photo: 'odometer', url })} />
                   </td>
                   {hasActions && (
                     <td className="px-4 py-3 text-right whitespace-nowrap">
@@ -556,7 +586,7 @@ export function CombustiblePage() {
   const [error, setError] = useState<string | null>(null);
   const [transports, setTransports] = useState<Array<{ id: string; name: string }>>([]);
   const [vehicles, setVehicles] = useState<VehicleView[]>([]);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [preview, setPreview] = useState<FuelPhotoPreview | null>(null);
   const canDelete = canDeleteFuelLoads(useAppSelector((s) => s.auth.user));
   const { canEdit } = useCanPerform(ModuleKey.LOGISTICA);
   const [editing, setEditing] = useState<FuelLoadView | null>(null);
@@ -718,7 +748,7 @@ export function CombustiblePage() {
 
       {!loading && !error && <FuelLoadsTable
           items={data?.items ?? []}
-          onPreview={setPreviewUrl}
+          onPreview={setPreview}
           onEdit={canEdit ? setEditing : undefined}
           onDelete={canDelete ? (load) => void handleDelete(load) : undefined}
         />}
@@ -756,9 +786,16 @@ export function CombustiblePage() {
         onSaved={() => { setEditing(null); setFilters((f) => ({ ...f })); }}
       />
 
-      {/* Read-only preview: without documentId the modal offers no rotation save. */}
-      {previewUrl && (
-        <FilePreviewModal url={previewUrl} isPdf={false} onClose={() => setPreviewUrl(null)} />
+      {/* Only Logística EDITOR saves a rotation; without documentId the viewer only rotates on screen. */}
+      {preview && (
+        <FilePreviewModal
+          url={preview.url}
+          isPdf={false}
+          documentId={canEdit ? preview.loadId : undefined}
+          persistApi={fuelPhotoPersistApi(preview.photo)}
+          onClose={() => setPreview(null)}
+          onRotated={(url) => setData((prev) => applyRotatedFuelPhoto(prev, preview.loadId, preview.photo, url))}
+        />
       )}
     </div>
   );

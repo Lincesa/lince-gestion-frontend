@@ -4,7 +4,7 @@ import { UserProfile } from '@/types';
 import type { FuelLoadView, TransportView } from '@/types/logistica.types';
 import { resolveFieldJailRedirect } from '@/router/fieldJail';
 import * as XLSX from 'xlsx';
-import { FuelLoadsTable, buildFuelLoadsSheet, canDeleteFuelLoads, excelSerial, fuelLoadsQuery, fuelLoadPhotoPath, fuelPlates, parseKm } from './CombustiblePage';
+import { FuelLoadsTable, applyRotatedFuelPhoto, buildFuelLoadsSheet, canDeleteFuelLoads, excelSerial, fuelLoadsQuery, fuelLoadPhotoPath, fuelPlates, parseKm } from './CombustiblePage';
 import { GlobalRole } from '@/types/auth.types';
 import { toggleTransportFuelLoads } from './TransportesPage';
 
@@ -229,5 +229,24 @@ describe('fuelPlates', () => {
       v('3', 'AB080SH', null),
       v('4', 'AA000AA', 'camion', false),
     ]).map((x) => x.plate)).toEqual(['AB080SH', 'OUJ944']);
+  });
+});
+
+describe('applyRotatedFuelPhoto (Trello #95)', () => {
+  const page = { items: [load(), load({ id: 'load-2', ticketUrl: 'https://s3.test/other.jpg' })], total: 2, page: 1, limit: 20 };
+
+  it('shows the rotated ticket in its row and leaves the others alone', () => {
+    const next = applyRotatedFuelPhoto(page, 'load-1', 'ticket', 'https://s3.test/ticket-rotated.jpg');
+    expect(next?.items.map((l) => l.ticketUrl)).toEqual(['https://s3.test/ticket-rotated.jpg', 'https://s3.test/other.jpg']);
+  });
+
+  it('updates the odometer photo when that one was rotated', () => {
+    const next = applyRotatedFuelPhoto(page, 'load-2', 'odometer', 'https://s3.test/odo-rotated.jpg');
+    expect(next?.items[1].odometerUrl).toBe('https://s3.test/odo-rotated.jpg');
+    expect(next?.items[1].ticketUrl).toBe('https://s3.test/other.jpg');
+  });
+
+  it('keeps an empty page empty', () => {
+    expect(applyRotatedFuelPhoto(null, 'load-1', 'ticket', 'x')).toBeNull();
   });
 });

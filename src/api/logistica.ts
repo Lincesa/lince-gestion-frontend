@@ -280,6 +280,33 @@ export const logisticaApi = {
   fuelLoadPhotoUrl: (id: string, photo: FuelLoadPhoto) =>
     api.get<{ url: string }>(`/logistica/fuel-loads/${id}/photos/${photo}`),
 
+  /** The photo file itself, so the browser can rotate it (Trello #95). */
+  downloadFuelLoadPhoto: async (id: string, photo: FuelLoadPhoto): Promise<Blob> => {
+    const res = await fetch(`${API_BASE_URL}/logistica/fuel-loads/${id}/photos/${photo}/file`, {
+      headers: { Authorization: `Bearer ${getAccessToken() ?? ''}` },
+    });
+    if (!res.ok) {
+      const error = await res.json().catch(() => ({ message: 'Error al descargar la foto' }));
+      const raw = (error as { message?: string | string[] }).message;
+      const message = Array.isArray(raw) ? raw.join(' · ') : (raw ?? `Error ${res.status}`);
+      throw new Error(message);
+    }
+    return res.blob();
+  },
+
+  /** Logística EDITOR: upload link that overwrites the photo with its rotated version. */
+  requestFuelLoadPhotoReplaceUrl: (
+    id: string,
+    photo: FuelLoadPhoto,
+    contentType: 'image/jpeg' | 'image/png' | 'image/webp',
+  ) => api.post<{ uploadUrl: string; expiresIn: number }>(
+    `/logistica/fuel-loads/${id}/photos/${photo}/replace-upload-url`,
+    { contentType },
+  ),
+
+  confirmFuelLoadPhotoReplace: (id: string, photo: FuelLoadPhoto) =>
+    api.post<{ viewUrl: string }>(`/logistica/fuel-loads/${id}/photos/${photo}/confirm-replace`, {}),
+
   /** SUPERADMIN only: deletes the load and its photos. */
   deleteFuelLoad: (id: string) => api.delete<void>(`/logistica/fuel-loads/${id}`),
 
