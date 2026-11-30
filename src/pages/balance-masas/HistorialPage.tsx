@@ -6,7 +6,7 @@ import { balanceMasasApi } from '@/api/balanceMasas';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Table, TableBody, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
-import { nombreMesTitulo } from '@/components/balance-masas/tablero';
+import { nombreMesTitulo } from '@/components/balance-masas/tableroCalculos';
 import { useConfirmar } from '@/components/balance-masas/useConfirmar';
 import { useAppSelector } from '@/store';
 import { GlobalRole } from '@/types/auth.types';

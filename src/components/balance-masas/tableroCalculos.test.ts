@@ -21,7 +21,7 @@ import {
   resumenEstado,
   totalesTodos,
   unirDetalleAbierto,
-} from './tablero';
+} from './tableroCalculos';
 
 const aj = (x: Partial<AjusteTablero>): AjusteTablero => ({
   col: 'ven', resp: 'Proveedor', cat: 'Proveedor factura el mes siguiente', tn: 1, det: '', fuente: '', alerta: false, remito: '', cbte: '', ...x,

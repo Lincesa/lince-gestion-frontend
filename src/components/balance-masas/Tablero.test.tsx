@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { AjusteTablero, ProductoTablero } from '@/types/balanceMasas.types';
 import { AccionesPendientes, EstadoResumen, PendientesFacturar, VistaProducto, VistaTodos } from './Tablero.tsx';
 import { ArchivosTabla, ChecklistMes, textoIncompleto } from './MesAbierto';
-import { prepararDatos } from './tablero';
+import { prepararDatos } from './tableroCalculos';
 
 const aj = (x: Partial<AjusteTablero>): AjusteTablero => ({
   col: 'ven', resp: 'Lince', cat: 'X', tn: -2, det: 'Detalle', fuente: 'Fuente', alerta: true, remito: '123, 456', cbte: '', id: 'h1', ...x,

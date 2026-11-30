@@ -13,7 +13,7 @@ import {
 import {
   alternarRevision, conRevisiones, contarCambios, hoy, mesAnterior, mesesVisibles, nombreMes, nombreMesTitulo, pendientesFacturar,
   prepararDatos, tituloProducto, totalPorConfirmar,
-} from '@/components/balance-masas/tablero';
+} from '@/components/balance-masas/tableroCalculos';
 import { useConfirmar } from '@/components/balance-masas/useConfirmar';
 import type { MesCerrado, Revisiones, VistaBorrador } from '@/types/balanceMasas.types';
 import { useBalanceMasas } from './BalanceMasasLayout';

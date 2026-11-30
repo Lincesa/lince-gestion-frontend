@@ -21,7 +21,7 @@ import {
   type AjustePreparado,
   type FilaPendiente,
   type ProductoPreparado,
-} from './tablero';
+} from './tableroCalculos';
 
 const varN = (n: number) => ({ '--n': n }) as CSSProperties;
 

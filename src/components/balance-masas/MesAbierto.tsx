@@ -2,7 +2,7 @@
 // the open-month card, the checklist of reports and the list of added files.
 import { useState, type DragEvent, type ReactNode } from 'react';
 import type { ArchivoBorrador, Checklist, OpcionMes } from '@/types/balanceMasas.types';
-import { nombreMes, nombreMesTitulo } from './tablero';
+import { nombreMes, nombreMesTitulo } from './tableroCalculos';
 
 // ---------------- Message ----------------
 

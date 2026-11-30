@@ -7,7 +7,7 @@ import { balanceMasasApi } from '@/api/balanceMasas';
 import { Table, TableBody, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
 import {
   COLS_REPORTE, HOJA_REPORTE, MAX_FILAS_REPORTE, TITULOS_REPORTE, f2, filtrarReporte, mesesVisibles, nombreMesTitulo, unirDetalleAbierto,
-} from '@/components/balance-masas/tablero';
+} from '@/components/balance-masas/tableroCalculos';
 import type { FilaReporte, TipoReporte, VistaBorrador } from '@/types/balanceMasas.types';
 import { useBalanceMasas } from './BalanceMasasLayout';
 
