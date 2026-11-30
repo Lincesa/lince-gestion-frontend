@@ -163,6 +163,7 @@ export interface FilterDocumentsParams {
   status?:           DocumentStatus;
   uploadedBy?:       string;
   uploadedByEmail?:  string;
+  transportId?:      string;
   dateFrom?:         string;
   dateTo?:           string;
   nroRemito?:        string;

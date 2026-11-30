@@ -14,6 +14,11 @@ describe('hasRemitoExportFilters', () => {
     expect(hasRemitoExportFilters({ remitoDateTo: '2026-03-31' })).toBe(true);
   });
 
+  it('counts the transport as a filter (Trello #90)', () => {
+    expect(hasRemitoExportFilters({ transportId: 't-1' })).toBe(true);
+    expect(countActiveRemitoFilters({ transportId: 't-1', uploadedByEmail: 'a@b.com' })).toBe(2);
+  });
+
   it('ignores a presence field picked without a state', () => {
     expect(hasRemitoExportFilters({ presenceField: 'firma' })).toBe(false);
   });

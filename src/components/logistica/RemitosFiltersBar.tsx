@@ -64,6 +64,7 @@ export function RemitosFiltersBar({
       ptoVenta: undefined,
       chofer: undefined,
       uploadedByEmail: undefined,
+      transportId: undefined,
       sortBy: undefined,
       sortOrder: undefined,
       nroRemito: undefined,
@@ -152,11 +153,22 @@ export function RemitosFiltersBar({
             <label className="space-y-1.5 min-w-0">
               <span className="text-xs font-medium text-muted-foreground">Transporte</span>
               <SearchableMultiSelect
+                values={splitRemitoFilterValues(values.transportId)}
+                options={(filterOptions.transports ?? []).map((t) => ({ value: t.id, label: t.label }))}
+                onChange={(selected) => patch({ transportId: joinRemitoFilterValues(selected) })}
+                placeholder="Buscar transporte…"
+                emptyLabel="Todos los transportes"
+              />
+            </label>
+
+            <label className="space-y-1.5 min-w-0">
+              <span className="text-xs font-medium text-muted-foreground">Subido por</span>
+              <SearchableMultiSelect
                 values={splitRemitoFilterValues(values.uploadedByEmail)}
                 options={(filterOptions.uploaders ?? []).map((u) => ({ value: u.email, label: u.label }))}
                 onChange={(selected) => patch({ uploadedByEmail: joinRemitoFilterValues(selected) })}
                 placeholder="Buscar quien subió…"
-                emptyLabel="Todos los transportes"
+                emptyLabel="Todos los usuarios"
               />
             </label>
 

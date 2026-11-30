@@ -70,6 +70,7 @@ export interface ListRemitosParams {
   nroRemito?: string;
   status?: string;
   uploadedByEmail?: string;
+  transportId?: string;
   ptoVenta?: string;
   chofer?: string;
   cliente?: string;
@@ -123,6 +124,7 @@ export const logisticaApi = {
     if (params.nroRemito) qs.set('nroRemito', params.nroRemito);
     if (params.status)          qs.set('status',          params.status);
     if (params.uploadedByEmail) qs.set('uploadedByEmail', params.uploadedByEmail);
+    if (params.transportId)     qs.set('transportId',     params.transportId);
     if (params.ptoVenta)        qs.set('ptoVenta',        params.ptoVenta);
     if (params.chofer)          qs.set('chofer',          params.chofer);
     if (params.cliente)         qs.set('cliente',         params.cliente);
@@ -142,6 +144,7 @@ export const logisticaApi = {
       ptoVentas: string[];
       choferes: string[];
       uploaders: { email: string; label: string }[];
+      transports?: { id: string; label: string }[];
     }>(`${BASE}/filter-options`),
 
   exportRemitos: async (params: ListRemitosParams = {}): Promise<{ blob: Blob; filename: string }> => {
@@ -151,6 +154,7 @@ export const logisticaApi = {
     if (params.nroRemito)       qs.set('nroRemito',       params.nroRemito);
     if (params.status)          qs.set('status',          params.status);
     if (params.uploadedByEmail) qs.set('uploadedByEmail', params.uploadedByEmail);
+    if (params.transportId)     qs.set('transportId',     params.transportId);
     if (params.ptoVenta)        qs.set('ptoVenta',        params.ptoVenta);
     if (params.chofer)          qs.set('chofer',          params.chofer);
     if (params.cliente)         qs.set('cliente',         params.cliente);

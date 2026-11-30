@@ -7,6 +7,8 @@ export interface RemitosFilterValues {
   ptoVenta?: string;
   chofer?: string;
   uploadedByEmail?: string;
+  /** Comma-separated transport ids: the remito's transport, or its uploader's. */
+  transportId?: string;
   sortBy?: 'createdAt' | 'nroRemito';
   sortOrder?: 'ASC' | 'DESC';
   nroRemito?: string;
@@ -32,10 +34,17 @@ export interface RemitoUploaderOption {
   label: string;
 }
 
+export interface RemitoTransportOption {
+  id: string;
+  label: string;
+}
+
 export interface RemitoFilterOptions {
   ptoVentas: string[];
   choferes: string[];
   uploaders: RemitoUploaderOption[];
+  /** Sent by the backend since Trello #90. */
+  transports?: RemitoTransportOption[];
 }
 
 export function applyRemitoSortPreset(preset: RemitoSortPreset): Pick<RemitosFilterValues, 'sortBy' | 'sortOrder'> {
@@ -66,6 +75,7 @@ export function countActiveRemitoFilters(filters: RemitosFilterValues): number {
     filters.ptoVenta,
     filters.chofer,
     filters.uploadedByEmail,
+    filters.transportId,
     filters.nroRemito,
     filters.cliente,
     filters.status,
@@ -87,6 +97,7 @@ export function hasRemitoExportFilters(filters: RemitosFilterValues): boolean {
     filters.ptoVenta
     || filters.chofer
     || filters.uploadedByEmail
+    || filters.transportId
     || filters.nroRemito
     || filters.cliente
     || filters.status
