@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { Copy, KeyRound, Pencil, Plus, Power, RefreshCw } from 'lucide-react';
+import { AlertTriangle, Copy, KeyRound, Pencil, Plus, Power, RefreshCw, Search } from 'lucide-react';
 import { logisticaApi } from '@/api/logistica';
 import type {
   FieldUserKind,
@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/Input';
 import { Label } from '@/components/ui/Label';
 import { Select } from '@/components/ui/Select';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/Table';
+import { countFieldUsers, filterFieldUsers, findSimilarFieldUsers } from '@/utils/fieldUsers';
 
 function randomPassword(): string {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$';
@@ -53,6 +54,10 @@ export function FieldUsersPage() {
   const [editTransportId, setEditTransportId] = useState('');
   const [editRole, setEditRole] = useState<TransportMemberRole>('CHOFER');
   const [resetPassword, setResetPassword] = useState('');
+  const [search, setSearch] = useState('');
+  const [transportFilter, setTransportFilter] = useState('');
+  // Every field user (TAG and transport): a duplicate may live in the other tab.
+  const [allFieldUsers, setAllFieldUsers] = useState<FieldUserView[] | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -74,9 +79,25 @@ export function FieldUsersPage() {
     void load();
   }, [load]);
 
+  // The transport filter only exists on the Transportes tab.
+  useEffect(() => {
+    setTransportFilter('');
+  }, [kind]);
+
   const transportOptions = useMemo(
     () => transports.filter((t) => t.active).sort((a, b) => a.name.localeCompare(b.name, 'es')),
     [transports],
+  );
+
+  const visibleItems = useMemo(
+    () => filterFieldUsers(items, { search, transportId: kind === 'TRANSPORTE' ? transportFilter : '' }),
+    [items, search, transportFilter, kind],
+  );
+  const counts = useMemo(() => countFieldUsers(visibleItems), [visibleItems]);
+  const isFiltered = visibleItems.length !== items.length;
+  const similarUsers = useMemo(
+    () => (formOpen ? findSimilarFieldUsers(name, allFieldUsers ?? items) : []),
+    [formOpen, name, allFieldUsers, items],
   );
 
   const openCreate = () => {
@@ -87,6 +108,11 @@ export function FieldUsersPage() {
     setMemberRole('CHOFER');
     setRevealedPassword(null);
     setFormOpen(true);
+    setAllFieldUsers(null);
+    Promise.all([logisticaApi.listFieldUsers('TAG'), logisticaApi.listFieldUsers('TRANSPORTE')])
+      .then(([tag, transporte]) => setAllFieldUsers([...tag, ...transporte]))
+      // The warning then falls back to the users of the current tab.
+      .catch(() => {});
   };
 
   const handleCreate = async () => {
@@ -324,6 +350,29 @@ export function FieldUsersPage() {
               onChange={(e) => setName(e.target.value)}
             />
           </label>
+          {similarUsers.length > 0 && (
+            <div
+              role="status"
+              className="flex gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200"
+            >
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <div className="min-w-0">
+                <p className="font-medium">Ya hay {similarUsers.length === 1 ? 'un usuario' : 'usuarios'} con un nombre igual o parecido:</p>
+                <ul className="mt-1 space-y-0.5">
+                  {similarUsers.slice(0, 5).map((u) => (
+                    <li key={u.id} className="truncate">
+                      {u.name} · {u.email}
+                      {u.transportName && ` · ${u.transportName}`}
+                      {u.memberRole && ` (${u.memberRole === 'DUENO' ? 'dueño' : 'chofer'})`}
+                      {!u.active && ' · inactivo'}
+                    </li>
+                  ))}
+                  {similarUsers.length > 5 && <li>y {similarUsers.length - 5} más</li>}
+                </ul>
+                <p className="mt-1 text-xs">Revisá que no sea la misma persona antes de crearlo.</p>
+              </div>
+            </div>
+          )}
           <label className="block text-sm space-y-1">
             <span className="text-muted-foreground">Email</span>
             <input
@@ -390,12 +439,47 @@ export function FieldUsersPage() {
         </div>
       ) : (
         <>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative w-full sm:w-72">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                aria-label="Buscar por nombre o email"
+                placeholder="Buscar por nombre o email"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="pl-8"
+              />
+            </div>
+            {kind === 'TRANSPORTE' && (
+              <Select
+                aria-label="Filtrar por transporte"
+                value={transportFilter}
+                onChange={(e) => setTransportFilter(e.target.value)}
+                className="w-full sm:w-60"
+              >
+                <option value="">Todos los transportes</option>
+                {transportOptions.map((t) => (
+                  <option key={t.id} value={t.id}>{t.name}</option>
+                ))}
+              </Select>
+            )}
+            <div className="flex flex-wrap items-center gap-1.5 text-sm sm:ml-auto">
+              {kind === 'TRANSPORTE' && (
+                <>
+                  <Badge variant="secondary">Choferes: {counts.choferes}</Badge>
+                  <Badge variant="secondary">Dueños: {counts.duenos}</Badge>
+                </>
+              )}
+              <Badge variant="outline">Total: {counts.total}{isFiltered && ` de ${items.length}`}</Badge>
+            </div>
+          </div>
+
           {/* Below md the rows render as cards: seven columns do not fit a phone. */}
           <div className="space-y-2 md:hidden">
-            {items.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No hay usuarios {kind} todavía.</p>
+            {visibleItems.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{items.length === 0 ? `No hay usuarios ${kind} todavía.` : 'Ningún usuario coincide con el filtro.'}</p>
             ) : (
-              items.map((user) => (
+              visibleItems.map((user) => (
                 <div key={user.id} className="rounded-lg border border-border bg-card p-3 space-y-2">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -434,14 +518,14 @@ export function FieldUsersPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {items.length === 0 ? (
+                {visibleItems.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={kind === 'TRANSPORTE' ? 7 : 5} className="text-sm text-muted-foreground">
-                      No hay usuarios {kind} todavía.
+                      {items.length === 0 ? `No hay usuarios ${kind} todavía.` : 'Ningún usuario coincide con el filtro.'}
                     </TableCell>
                   </TableRow>
                 ) : (
-                  items.map((user) => (
+                  visibleItems.map((user) => (
                     <TableRow key={user.id}>
                       <TableCell className="font-medium max-w-[220px] truncate" title={user.name}>
                         {user.name}

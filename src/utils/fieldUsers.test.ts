@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest';
+import type { FieldUserView } from '@/types/logistica.types';
+import { countFieldUsers, filterFieldUsers, findSimilarFieldUsers } from './fieldUsers';
+
+function user(overrides: Partial<FieldUserView>): FieldUserView {
+  return {
+    id: 'u',
+    email: 'u@lincesa.com.ar',
+    name: 'Usuario',
+    area: 'LOGISTICA',
+    active: true,
+    uploadClient: 'MOBILE',
+    mustChangePassword: false,
+    transportId: null,
+    transportName: null,
+    memberRole: null,
+    memberId: null,
+    ...overrides,
+  };
+}
+
+const juan  = user({ id: '1', name: 'Juan Pérez', email: 'jperez@lincesa.com.ar', transportId: 't1', transportName: 'Transporte Sur', memberRole: 'CHOFER' });
+const maria = user({ id: '2', name: 'María Gómez', email: 'mgomez@lincesa.com.ar', transportId: 't1', transportName: 'Transporte Sur', memberRole: 'DUENO' });
+const pedro = user({ id: '3', name: 'Pedro Ruiz', email: 'pruiz@lincesa.com.ar', transportId: 't2', transportName: 'Logística Norte', memberRole: 'CHOFER' });
+const all = [juan, maria, pedro];
+
+describe('filterFieldUsers (FILTRO NOMBRE / TRANSPORTE)', () => {
+  it('filters by name ignoring case and accents', () => {
+    expect(filterFieldUsers(all, { search: 'maria', transportId: '' })).toEqual([maria]);
+  });
+
+  it('also matches the email', () => {
+    expect(filterFieldUsers(all, { search: 'pruiz', transportId: '' })).toEqual([pedro]);
+  });
+
+  it('filters by transport', () => {
+    expect(filterFieldUsers(all, { search: '', transportId: 't1' })).toEqual([juan, maria]);
+  });
+
+  it('combines name and transport', () => {
+    expect(filterFieldUsers(all, { search: 'juan', transportId: 't2' })).toEqual([]);
+  });
+
+  it('returns everyone without filters', () => {
+    expect(filterFieldUsers(all, { search: '  ', transportId: '' })).toEqual(all);
+  });
+});
+
+describe('countFieldUsers (CONTADOR CHOFERES / DUEÑO / TOTAL)', () => {
+  it('counts drivers, owners and the total', () => {
+    expect(countFieldUsers(all)).toEqual({ choferes: 2, duenos: 1, total: 3 });
+  });
+
+  it('counts users without a role only in the total', () => {
+    expect(countFieldUsers([user({ id: 'x' })])).toEqual({ choferes: 0, duenos: 0, total: 1 });
+  });
+});
+
+describe('findSimilarFieldUsers (AVISO USUARIO YA CARGADO)', () => {
+  it('finds the same name written with other case, accents or spacing', () => {
+    expect(findSimilarFieldUsers('  juan   PEREZ ', all)).toEqual([juan]);
+  });
+
+  it('finds the same name in another order', () => {
+    expect(findSimilarFieldUsers('Perez Juan', all)).toEqual([juan]);
+  });
+
+  it('finds a name that contains or is contained in an existing one', () => {
+    expect(findSimilarFieldUsers('Juan Carlos Pérez', all)).toEqual([juan]);
+    expect(findSimilarFieldUsers('Pedro', all)).toEqual([pedro]);
+  });
+
+  it('finds names with a small typo', () => {
+    expect(findSimilarFieldUsers('Juan Peres', all)).toEqual([juan]);
+    expect(findSimilarFieldUsers('Maria Gomes', all)).toEqual([maria]);
+  });
+
+  it('ignores different names and inputs too short to compare', () => {
+    expect(findSimilarFieldUsers('Lucas Fernández', all)).toEqual([]);
+    expect(findSimilarFieldUsers('Ju', all)).toEqual([]);
+  });
+
+  it('does not flag a short word that only appears inside another word', () => {
+    expect(findSimilarFieldUsers('Ruizo', [user({ id: '9', name: 'Ana' })])).toEqual([]);
+    expect(findSimilarFieldUsers('Ana', [user({ id: '9', name: 'Mariana Díaz' })])).toEqual([]);
+  });
+});
