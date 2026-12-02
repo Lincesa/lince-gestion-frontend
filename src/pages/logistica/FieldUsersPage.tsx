@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { AlertTriangle, Copy, KeyRound, Pencil, Plus, Power, RefreshCw, Search } from 'lucide-react';
+import { AlertTriangle, Copy, KeyRound, Pencil, Plus, Power, RefreshCw, Search, Trash2 } from 'lucide-react';
 import { logisticaApi } from '@/api/logistica';
 import type {
   FieldUserKind,
@@ -15,7 +15,13 @@ import { Input } from '@/components/ui/Input';
 import { Label } from '@/components/ui/Label';
 import { Select } from '@/components/ui/Select';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/Table';
-import { countFieldUsers, filterFieldUsers, findSimilarFieldUsers } from '@/utils/fieldUsers';
+import {
+  countFieldUsers,
+  createBlockedBySimilar,
+  deleteFieldUser,
+  filterFieldUsers,
+  findSimilarFieldUsers,
+} from '@/utils/fieldUsers';
 
 function randomPassword(): string {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$';
@@ -58,6 +64,7 @@ export function FieldUsersPage() {
   const [transportFilter, setTransportFilter] = useState('');
   // Every field user (TAG and transport): a duplicate may live in the other tab.
   const [allFieldUsers, setAllFieldUsers] = useState<FieldUserView[] | null>(null);
+  const [confirmedDistinct, setConfirmedDistinct] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -107,6 +114,7 @@ export function FieldUsersPage() {
     setTransportId(transportOptions[0]?.id ?? '');
     setMemberRole('CHOFER');
     setRevealedPassword(null);
+    setConfirmedDistinct(false);
     setFormOpen(true);
     setAllFieldUsers(null);
     Promise.all([logisticaApi.listFieldUsers('TAG'), logisticaApi.listFieldUsers('TRANSPORTE')])
@@ -118,6 +126,11 @@ export function FieldUsersPage() {
   const handleCreate = async () => {
     if (!name.trim() || !email.trim() || password.length < 8) {
       toast.error('Completá nombre, email y contraseña (mín. 8)');
+      return;
+    }
+    const blocked = createBlockedBySimilar(similarUsers.length, confirmedDistinct);
+    if (blocked) {
+      toast.error(blocked);
       return;
     }
     if (kind === 'TRANSPORTE' && !transportId) {
@@ -154,6 +167,21 @@ export function FieldUsersPage() {
       await load();
     } catch (err) {
       toast.error((err as Error).message || 'No se pudo actualizar');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDelete = async (user: FieldUserView) => {
+    setSubmitting(true);
+    try {
+      const deleted = await deleteFieldUser(user, (m) => window.confirm(m), logisticaApi.deleteFieldUser);
+      if (deleted) {
+        toast.success('Usuario eliminado');
+        await load();
+      }
+    } catch (err) {
+      toast.error((err as Error).message || 'No se pudo eliminar');
     } finally {
       setSubmitting(false);
     }
@@ -266,6 +294,8 @@ export function FieldUsersPage() {
           () => void handleToggleActive(user),
           user.active,
         )}
+        {!user.active &&
+          iconAction('Eliminar', <Trash2 className="h-4 w-4" />, () => void handleDelete(user), true)}
       </div>
     );
   }
@@ -369,7 +399,17 @@ export function FieldUsersPage() {
                   ))}
                   {similarUsers.length > 5 && <li>y {similarUsers.length - 5} más</li>}
                 </ul>
-                <p className="mt-1 text-xs">Revisá que no sea la misma persona antes de crearlo.</p>
+                <p className="mt-1 text-xs">
+                  Si es la misma persona, no crees otra cuenta: activala o reseteale la contraseña.
+                </p>
+                <label className="mt-2 flex items-center gap-2 text-xs font-medium">
+                  <input
+                    type="checkbox"
+                    checked={confirmedDistinct}
+                    onChange={(e) => setConfirmedDistinct(e.target.checked)}
+                  />
+                  Confirmo que es otra persona
+                </label>
               </div>
             </div>
           )}
@@ -423,7 +463,10 @@ export function FieldUsersPage() {
             </>
           )}
           <div className="flex gap-2 pt-1">
-            <Button disabled={submitting} onClick={() => void handleCreate()}>
+            <Button
+              disabled={submitting || createBlockedBySimilar(similarUsers.length, confirmedDistinct) !== null}
+              onClick={() => void handleCreate()}
+            >
               Crear
             </Button>
             <Button variant="ghost" disabled={submitting} onClick={() => setFormOpen(false)}>

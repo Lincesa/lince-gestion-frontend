@@ -378,6 +378,8 @@ export const logisticaApi = {
     },
   ) => api.patch<FieldUserView>(`/logistica/field-users/${userId}`, payload),
 
+  deleteFieldUser: (userId: string) => api.delete<void>(`/logistica/field-users/${userId}`),
+
   resetFieldUserPassword: (userId: string, newPassword: string) =>
     api.post<FieldUserResetResult>(`/logistica/field-users/${userId}/reset-password`, {
       newPassword,

@@ -86,3 +86,27 @@ export function findSimilarFieldUsers(name: string, users: FieldUserView[]): Fie
   if (input.join('').length < 3) return [];
   return users.filter((u) => isSimilarName(input, words(u.name)));
 }
+
+/**
+ * A similar name is how duplicates got created: someone could not find the
+ * existing account and made a new one. Creating then needs an explicit
+ * "this is another person" confirmation.
+ */
+export function createBlockedBySimilar(similarCount: number, confirmedDistinct: boolean): string | null {
+  return similarCount > 0 && !confirmedDistinct
+    ? 'Confirmá que no es la misma persona que el usuario parecido'
+    : null;
+}
+
+/** Asks before a permanent delete; the backend still refuses users with history. */
+export async function deleteFieldUser(
+  user: FieldUserView,
+  confirm: (message: string) => boolean,
+  remove: (userId: string) => Promise<unknown>,
+): Promise<boolean> {
+  if (!confirm(`¿Eliminar definitivamente a ${user.name} (${user.email})? Solo se puede si no tiene historial.`)) {
+    return false;
+  }
+  await remove(user.id);
+  return true;
+}
