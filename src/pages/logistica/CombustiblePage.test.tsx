@@ -4,7 +4,7 @@ import { UserProfile } from '@/types';
 import type { FuelLoadView, TransportView } from '@/types/logistica.types';
 import { resolveFieldJailRedirect } from '@/router/fieldJail';
 import * as XLSX from 'xlsx';
-import { FuelLoadsTable, applyRotatedFuelPhoto, buildFuelLoadsSheet, canDeleteFuelLoads, excelSerial, fuelLoadsQuery, fuelLoadPhotoPath, fuelPlates, parseKm } from './CombustiblePage';
+import { FuelLoadsTable, applyRotatedFuelPhoto, buildFuelLoadsSheet, canDeleteFuelLoads, excelSerial, fuelLoadsQuery, fuelLoadPhotoPath, fuelPlates, isFuelLoadPhoto, parseKm } from './CombustiblePage';
 import { GlobalRole } from '@/types/auth.types';
 import { toggleTransportFuelLoads } from './TransportesPage';
 
@@ -52,6 +52,21 @@ describe('FuelLoadsTable', () => {
     );
     expect(html).toContain('YPF Ruta 9');
     expect(html).not.toContain('google.com/maps');
+  });
+
+  it('shows every ticket photo of a load filled in several charges', () => {
+    const html = renderToStaticMarkup(
+      <FuelLoadsTable items={[load({ extraTicketUrls: ['https://s3.test/t2.jpg', 'https://s3.test/t3.jpg'] })]} onPreview={() => {}} />,
+    );
+    expect(html).toContain('https://s3.test/ticket.jpg');
+    expect(html).toContain('https://s3.test/t2.jpg');
+    expect(html).toContain('https://s3.test/t3.jpg');
+    expect(html).toContain('3 tickets');
+  });
+
+  it('shows a single ticket without a count when there are no extras', () => {
+    const html = renderToStaticMarkup(<FuelLoadsTable items={[load()]} onPreview={() => {}} />);
+    expect(html).not.toContain('tickets');
   });
 
   it('shows the empty state', () => {
@@ -152,12 +167,27 @@ describe('fuel loads Excel report', () => {
   const ORIGIN = 'https://gestion.test';
   const rows = (sheet: XLSX.WorkSheet) => XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, raw: true, defval: null });
 
-  it('follows the order of the old form sheet', () => {
+  it('follows the order of the old form sheet, with the extra tickets at the end', () => {
     const [header] = rows(buildFuelLoadsSheet([load()], ORIGIN));
     expect(header).toEqual([
       'Marca temporal', 'Chofer', 'Transporte', 'Patente', 'Fecha', 'Litros',
       '¿Se llenó?', 'Motivo', 'Bandera', 'Km tacómetro', 'Foto ticket', 'Foto tacómetro',
+      'Foto ticket 2', 'Foto ticket 3',
     ]);
+  });
+
+  it('links the extra ticket photos to the web app (several loads at one station)', () => {
+    const sheet = buildFuelLoadsSheet([
+      load({ extraTicketUrls: ['https://s3.test/t2.jpg', 'https://s3.test/t3.jpg'] }),
+      load({ id: 'load-2', extraTicketUrls: ['https://s3.test/t2b.jpg'] }),
+    ], ORIGIN);
+    const [, first, second] = rows(sheet);
+    expect(first.slice(12)).toEqual(['Ver ticket 2', 'Ver ticket 3']);
+    expect(second.slice(12)).toEqual(['Ver ticket 2', null]);
+    expect(sheet.M2.l?.Target).toBe('https://gestion.test/logistica/combustible/load-1/foto/ticket-2');
+    expect(sheet.N2.l?.Target).toBe('https://gestion.test/logistica/combustible/load-1/foto/ticket-3');
+    expect(sheet.N3?.l).toBeUndefined();
+    expect(JSON.stringify(sheet)).not.toContain('s3.test');
   });
 
   it('keeps numbers and dates as numbers and blanks for missing data', () => {
@@ -173,7 +203,7 @@ describe('fuel loads Excel report', () => {
     expect(first).toEqual([
       excelSerial(new Date('2026-11-02T13:31:00.000Z')), 'Juan Pérez', 'TTe. LINCE', 'AB123CD',
       excelSerial(new Date('2026-11-02T13:30:00.000Z')), 152.5, 'SI', null, 'YPF',
-      123456, 'Ver ticket', 'Ver tacómetro',
+      123456, 'Ver ticket', 'Ver tacómetro', null, null,
     ]);
     expect(second.slice(3, 12)).toEqual([
       null, expect.any(Number), 152.5, 'NO', 'Se cortó el sistema', 'Shell', null, 'Ver ticket', null,
@@ -193,6 +223,14 @@ describe('fuel loads Excel report', () => {
 
   it('builds the photo path the route serves', () => {
     expect(fuelLoadPhotoPath('load-1', 'ticket')).toBe('/logistica/combustible/load-1/foto/ticket');
+    expect(fuelLoadPhotoPath('load-1', 'ticket-2')).toBe('/logistica/combustible/load-1/foto/ticket-2');
+  });
+
+  it('accepts the extra ticket photo ids in the photo route', () => {
+    expect(isFuelLoadPhoto('ticket-2')).toBe(true);
+    expect(isFuelLoadPhoto('ticket-3')).toBe(true);
+    expect(isFuelLoadPhoto('odometer')).toBe(true);
+    expect(isFuelLoadPhoto('ticket-4')).toBe(false);
   });
 });
 
@@ -244,6 +282,13 @@ describe('applyRotatedFuelPhoto (Trello #95)', () => {
     const next = applyRotatedFuelPhoto(page, 'load-2', 'odometer', 'https://s3.test/odo-rotated.jpg');
     expect(next?.items[1].odometerUrl).toBe('https://s3.test/odo-rotated.jpg');
     expect(next?.items[1].ticketUrl).toBe('https://s3.test/other.jpg');
+  });
+
+  it('updates the extra ticket that was rotated and keeps the other ones', () => {
+    const withExtras = { ...page, items: [load({ extraTicketUrls: ['https://s3.test/t2.jpg', 'https://s3.test/t3.jpg'] })] };
+    const next = applyRotatedFuelPhoto(withExtras, 'load-1', 'ticket-3', 'https://s3.test/t3-rotated.jpg');
+    expect(next?.items[0].extraTicketUrls).toEqual(['https://s3.test/t2.jpg', 'https://s3.test/t3-rotated.jpg']);
+    expect(next?.items[0].ticketUrl).toBe('https://s3.test/ticket.jpg');
   });
 
   it('keeps an empty page empty', () => {

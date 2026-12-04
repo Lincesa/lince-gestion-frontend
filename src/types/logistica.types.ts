@@ -281,9 +281,11 @@ export interface FuelLoadView {
   createdAt: string;
   ticketUrl: string | null;
   odometerUrl: string | null;
+  /** Tickets 2 and 3, when the driver charged several times to fill the tank. Absent from older APIs. */
+  extraTicketUrls?: string[];
 }
 
-export type FuelLoadPhoto = 'ticket' | 'odometer';
+export type FuelLoadPhoto = 'ticket' | 'ticket-2' | 'ticket-3' | 'odometer';
 
 export interface PaginatedFuelLoads {
   items: FuelLoadView[];

@@ -59,8 +59,29 @@ export function applyRotatedFuelPhoto(
   url: string,
 ): PaginatedFuelLoads | null {
   if (!data) return data;
-  const field = photo === 'ticket' ? 'ticketUrl' : 'odometerUrl';
-  return { ...data, items: data.items.map((l) => (l.id === loadId ? { ...l, [field]: url } : l)) };
+  const rotate = (l: FuelLoadView): FuelLoadView => {
+    if (photo === 'ticket') return { ...l, ticketUrl: url };
+    if (photo === 'odometer') return { ...l, odometerUrl: url };
+    const index = EXTRA_TICKET_PHOTOS.indexOf(photo);
+    return { ...l, extraTicketUrls: (l.extraTicketUrls ?? []).map((u, i) => (i === index ? url : u)) };
+  };
+  return { ...data, items: data.items.map((l) => (l.id === loadId ? rotate(l) : l)) };
+}
+
+/** Extra ticket photos in the order the API sends `extraTicketUrls`. */
+const EXTRA_TICKET_PHOTOS: FuelLoadPhoto[] = ['ticket-2', 'ticket-3'];
+const FUEL_LOAD_PHOTOS: readonly string[] = ['ticket', 'odometer', ...EXTRA_TICKET_PHOTOS];
+
+export function isFuelLoadPhoto(value: string | undefined): value is FuelLoadPhoto {
+  return !!value && FUEL_LOAD_PHOTOS.includes(value);
+}
+
+/** Every ticket photo of a load: the first one plus the extra charges at the same station. */
+function ticketPhotos(load: FuelLoadView): Array<{ photo: FuelLoadPhoto; url: string; label: string }> {
+  const extras = (load.extraTicketUrls ?? []).slice(0, EXTRA_TICKET_PHOTOS.length).map((url, i) => ({
+    photo: EXTRA_TICKET_PHOTOS[i], url, label: `Ticket ${i + 2}`,
+  }));
+  return [...(load.ticketUrl ? [{ photo: 'ticket' as const, url: load.ticketUrl, label: 'Ticket' }] : []), ...extras];
 }
 
 /** Saving a rotation overwrites the stored photo (Trello #95), like remitos do. */
@@ -111,10 +132,13 @@ export function fuelLoadPhotoPath(id: string, photo: FuelLoadPhoto): string {
 const REPORT_HEADER = [
   'Marca temporal', 'Chofer', 'Transporte', 'Patente', 'Fecha', 'Litros',
   '¿Se llenó?', 'Motivo', 'Bandera', 'Km tacómetro', 'Foto ticket', 'Foto tacómetro',
+  'Foto ticket 2', 'Foto ticket 3',
 ];
-const REPORT_WIDTHS = [18, 22, 18, 12, 18, 10, 10, 28, 12, 14, 14, 16];
+const REPORT_WIDTHS = [18, 22, 18, 12, 18, 10, 10, 28, 12, 14, 14, 16, 14, 14];
 const TICKET_COL = 10;
 const ODOMETER_COL = 11;
+/** Appended after the old form columns so existing formulas keep their positions. */
+const EXTRA_TICKET_COLS = [12, 13];
 
 /** SI / NO, or blank for loads recorded before the app asked. */
 function tankFilledLabel(load: FuelLoadView): string | null {
@@ -140,6 +164,7 @@ export function buildFuelLoadsSheet(items: FuelLoadView[], origin: string): XLSX
     load.odometerKm ?? null,
     load.ticketUrl ? 'Ver ticket' : null,
     load.odometerUrl ? 'Ver tacómetro' : null,
+    ...EXTRA_TICKET_PHOTOS.map((_, i) => (load.extraTicketUrls?.[i] ? `Ver ticket ${i + 2}` : null)),
   ]);
   const sheet = XLSX.utils.aoa_to_sheet([REPORT_HEADER, ...body]);
   items.forEach((load, i) => {
@@ -148,6 +173,9 @@ export function buildFuelLoadsSheet(items: FuelLoadView[], origin: string): XLSX
     const links: Array<[number, FuelLoadPhoto, string | null]> = [
       [TICKET_COL, 'ticket', load.ticketUrl],
       [ODOMETER_COL, 'odometer', load.odometerUrl],
+      ...EXTRA_TICKET_PHOTOS.map((photo, i): [number, FuelLoadPhoto, string | null] => [
+        EXTRA_TICKET_COLS[i], photo, load.extraTicketUrls?.[i] ?? null,
+      ]),
     ];
     for (const [c, photo, url] of links) {
       if (!url) continue;
@@ -186,7 +214,7 @@ export function FuelLoadPhotoPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!id || (photo !== 'ticket' && photo !== 'odometer')) {
+    if (!id || !isFuelLoadPhoto(photo)) {
       setError('Link de foto inválido');
       return;
     }
@@ -299,7 +327,18 @@ export function FuelLoadsTable({
                     </div>
                   </td>
                   <td className="px-4 py-3">
-                    <Thumbnail url={load.ticketUrl} alt="Ticket" onOpen={(url) => onPreview({ loadId: load.id, photo: 'ticket', url })} />
+                    {ticketPhotos(load).length > 1 ? (
+                      <div className="flex flex-col gap-1">
+                        <div className="flex gap-1">
+                          {ticketPhotos(load).map((t) => (
+                            <Thumbnail key={t.photo} url={t.url} alt={t.label} onOpen={(url) => onPreview({ loadId: load.id, photo: t.photo, url })} />
+                          ))}
+                        </div>
+                        <span className="text-xs text-muted-foreground">{ticketPhotos(load).length} tickets</span>
+                      </div>
+                    ) : (
+                      <Thumbnail url={load.ticketUrl} alt="Ticket" onOpen={(url) => onPreview({ loadId: load.id, photo: 'ticket', url })} />
+                    )}
                   </td>
                   <td className="px-4 py-3">
                     <Thumbnail url={load.odometerUrl} alt="Odómetro" onOpen={(url) => onPreview({ loadId: load.id, photo: 'odometer', url })} />
