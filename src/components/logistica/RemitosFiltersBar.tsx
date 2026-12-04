@@ -18,6 +18,22 @@ import {
 const fieldClass =
   'rounded-md border border-border bg-background px-3 py-1.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring';
 
+/** A box with a value stands out so the operator sees which filters are applied (Trello VGiogheI). */
+export function filterFieldClass(active: boolean, extra = ''): string {
+  return [fieldClass, active ? 'border-primary bg-primary/10 ring-1 ring-primary font-medium' : '', extra]
+    .filter(Boolean)
+    .join(' ');
+}
+
+/** Same highlight for the searchable selects, which draw their own box. */
+function selectWrapClass(active: boolean): string {
+  return active ? 'rounded-md bg-primary/10 ring-2 ring-primary' : 'rounded-md';
+}
+
+function labelTextClass(active: boolean): string {
+  return active ? 'text-xs font-semibold text-primary' : 'text-xs font-medium text-muted-foreground';
+}
+
 interface RemitosFiltersBarProps {
   values: RemitosFilterValues;
   onChange: (patch: Partial<RemitosFilterValues>) => void;
@@ -102,6 +118,25 @@ export function RemitosFiltersBar({
           )}
         </button>
         <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            <input
+              type="text"
+              aria-label="N° remito"
+              placeholder="Buscar N° remito…"
+              value={nroRemitoInput}
+              data-active={nroRemitoInput.trim() ? 'true' : undefined}
+              onChange={(e) => {
+                const v = e.target.value;
+                onNroRemitoInputChange(v);
+                if (debounceRef.current) clearTimeout(debounceRef.current);
+                debounceRef.current = setTimeout(() => {
+                  patch({ nroRemito: v || undefined });
+                }, 400);
+              }}
+              className={filterFieldClass(!!nroRemitoInput.trim(), 'w-48 pl-8')}
+            />
+          </div>
           <select
             value={detectRemitoSortPreset(values)}
             onChange={(e) => handleSortChange(e.target.value as RemitoSortPreset)}
@@ -140,7 +175,8 @@ export function RemitosFiltersBar({
         <div id="remitos-filters-panel" className="space-y-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <label className="space-y-1.5 min-w-0">
-              <span className="text-xs font-medium text-muted-foreground">Prefijo</span>
+              <span className={labelTextClass(!!values.ptoVenta)}>Prefijo</span>
+              <div className={selectWrapClass(!!values.ptoVenta)} data-active={values.ptoVenta ? 'true' : undefined}>
               <SearchableMultiSelect
                 values={splitRemitoFilterValues(values.ptoVenta)}
                 options={filterOptions.ptoVentas.map((pv) => ({ value: pv, label: pv }))}
@@ -148,10 +184,12 @@ export function RemitosFiltersBar({
                 placeholder="Buscar prefijo…"
                 emptyLabel="Todos los prefijos"
               />
+              </div>
             </label>
 
             <label className="space-y-1.5 min-w-0">
-              <span className="text-xs font-medium text-muted-foreground">Transporte</span>
+              <span className={labelTextClass(!!values.transportId)}>Transporte</span>
+              <div className={selectWrapClass(!!values.transportId)} data-active={values.transportId ? 'true' : undefined}>
               <SearchableMultiSelect
                 values={splitRemitoFilterValues(values.transportId)}
                 options={(filterOptions.transports ?? []).map((t) => ({ value: t.id, label: t.label }))}
@@ -159,10 +197,12 @@ export function RemitosFiltersBar({
                 placeholder="Buscar transporte…"
                 emptyLabel="Todos los transportes"
               />
+              </div>
             </label>
 
             <label className="space-y-1.5 min-w-0">
-              <span className="text-xs font-medium text-muted-foreground">Subido por</span>
+              <span className={labelTextClass(!!values.uploadedByEmail)}>Subido por</span>
+              <div className={selectWrapClass(!!values.uploadedByEmail)} data-active={values.uploadedByEmail ? 'true' : undefined}>
               <SearchableMultiSelect
                 values={splitRemitoFilterValues(values.uploadedByEmail)}
                 options={(filterOptions.uploaders ?? []).map((u) => ({ value: u.email, label: u.label }))}
@@ -170,10 +210,12 @@ export function RemitosFiltersBar({
                 placeholder="Buscar quien subió…"
                 emptyLabel="Todos los usuarios"
               />
+              </div>
             </label>
 
             <label className="space-y-1.5 min-w-0">
-              <span className="text-xs font-medium text-muted-foreground">Chofer</span>
+              <span className={labelTextClass(!!values.chofer)}>Chofer</span>
+              <div className={selectWrapClass(!!values.chofer)} data-active={values.chofer ? 'true' : undefined}>
               <SearchableMultiSelect
                 values={splitRemitoFilterValues(values.chofer)}
                 options={filterOptions.choferes.map((name) => ({ value: name, label: name }))}
@@ -181,10 +223,11 @@ export function RemitosFiltersBar({
                 placeholder="Buscar chofer…"
                 emptyLabel="Todos los choferes"
               />
+              </div>
             </label>
 
             <label className="space-y-1.5 min-w-0">
-              <span className="text-xs font-medium text-muted-foreground">Cliente</span>
+              <span className={labelTextClass(!!clienteInput.trim())}>Cliente</span>
               <div className="relative">
                 <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
                 <input
@@ -199,41 +242,23 @@ export function RemitosFiltersBar({
                       patch({ cliente: v.trim() || undefined });
                     }, 400);
                   }}
-                  className={`${fieldClass} w-full pl-8`}
+                  data-active={clienteInput.trim() ? 'true' : undefined}
+                  className={filterFieldClass(!!clienteInput.trim(), 'w-full pl-8')}
                 />
               </div>
             </label>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <label className="space-y-1.5 min-w-0">
-              <span className="text-xs font-medium text-muted-foreground">N° remito</span>
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                <input
-                  type="text"
-                  placeholder="Buscar número…"
-                  value={nroRemitoInput}
-                  onChange={(e) => {
-                    const v = e.target.value;
-                    onNroRemitoInputChange(v);
-                    if (debounceRef.current) clearTimeout(debounceRef.current);
-                    debounceRef.current = setTimeout(() => {
-                      patch({ nroRemito: v || undefined });
-                    }, 400);
-                  }}
-                  className={`${fieldClass} w-full pl-8`}
-                />
-              </div>
-            </label>
 
             {showStatus && (
               <label className="space-y-1.5 min-w-0">
-                <span className="text-xs font-medium text-muted-foreground">Estado</span>
+                <span className={labelTextClass(!!values.status)}>Estado</span>
                 <select
                   value={values.status ?? ''}
                   onChange={(e) => patch({ status: e.target.value || undefined })}
-                  className={`${fieldClass} w-full`}
+                  data-active={values.status ? 'true' : undefined}
+                  className={filterFieldClass(!!values.status, 'w-full')}
                 >
                   <option value="">Todos los estados</option>
                   {statusOptions.map((opt) => (
@@ -244,33 +269,36 @@ export function RemitosFiltersBar({
             )}
 
             <label className="space-y-1.5 min-w-0">
-              <span className="text-xs font-medium text-muted-foreground">Subida desde</span>
+              <span className={labelTextClass(!!values.dateFrom)}>Subida desde</span>
               <input
                 type="date"
                 value={values.dateFrom ?? ''}
                 onChange={(e) => patch({ dateFrom: e.target.value || undefined })}
-                className={`${fieldClass} w-full`}
+                data-active={values.dateFrom ? 'true' : undefined}
+                className={filterFieldClass(!!values.dateFrom, 'w-full')}
               />
             </label>
 
             <label className="space-y-1.5 min-w-0">
-              <span className="text-xs font-medium text-muted-foreground">Subida hasta</span>
+              <span className={labelTextClass(!!values.dateTo)}>Subida hasta</span>
               <input
                 type="date"
                 value={values.dateTo ?? ''}
                 onChange={(e) => patch({ dateTo: e.target.value || undefined })}
-                className={`${fieldClass} w-full`}
+                data-active={values.dateTo ? 'true' : undefined}
+                className={filterFieldClass(!!values.dateTo, 'w-full')}
               />
             </label>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <label className="space-y-1.5 min-w-0">
-              <span className="text-xs font-medium text-muted-foreground">Campo OCR</span>
+              <span className={labelTextClass(!!values.presenceField)}>Campo OCR</span>
               <select
                 value={values.presenceField ?? ''}
                 onChange={(e) => patch({ presenceField: (e.target.value || undefined) as RemitoPresenceField | undefined })}
-                className={`${fieldClass} w-full`}
+                data-active={values.presenceField ? 'true' : undefined}
+                className={filterFieldClass(!!values.presenceField, 'w-full')}
               >
                 <option value="">Cualquiera</option>
                 <option value="firma">Firma</option>
@@ -280,11 +308,12 @@ export function RemitosFiltersBar({
             </label>
 
             <label className="space-y-1.5 min-w-0">
-              <span className="text-xs font-medium text-muted-foreground">Detección</span>
+              <span className={labelTextClass(!!values.presenceState)}>Detección</span>
               <select
                 value={values.presenceState ?? ''}
                 onChange={(e) => patch({ presenceState: (e.target.value || undefined) as RemitoPresenceState | undefined })}
-                className={`${fieldClass} w-full`}
+                data-active={values.presenceState ? 'true' : undefined}
+                className={filterFieldClass(!!values.presenceState, 'w-full')}
               >
                 <option value="">Todas</option>
                 <option value="si">Sí</option>
@@ -294,33 +323,36 @@ export function RemitosFiltersBar({
             </label>
 
             <label className="space-y-1.5 min-w-0">
-              <span className="text-xs font-medium text-muted-foreground">Fecha remito desde</span>
+              <span className={labelTextClass(!!values.remitoDateFrom)}>Fecha remito desde</span>
               <input
                 type="date"
                 value={values.remitoDateFrom ?? ''}
                 onChange={(e) => patch({ remitoDateFrom: e.target.value || undefined })}
-                className={`${fieldClass} w-full`}
+                data-active={values.remitoDateFrom ? 'true' : undefined}
+                className={filterFieldClass(!!values.remitoDateFrom, 'w-full')}
               />
             </label>
 
             <label className="space-y-1.5 min-w-0">
-              <span className="text-xs font-medium text-muted-foreground">Fecha remito hasta</span>
+              <span className={labelTextClass(!!values.remitoDateTo)}>Fecha remito hasta</span>
               <input
                 type="date"
                 value={values.remitoDateTo ?? ''}
                 onChange={(e) => patch({ remitoDateTo: e.target.value || undefined })}
-                className={`${fieldClass} w-full`}
+                data-active={values.remitoDateTo ? 'true' : undefined}
+                className={filterFieldClass(!!values.remitoDateTo, 'w-full')}
               />
             </label>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <label className="space-y-1.5 min-w-0">
-              <span className="text-xs font-medium text-muted-foreground">Anulados</span>
+              <span className={labelTextClass(!!values.annulled)}>Anulados</span>
               <select
                 value={values.annulled ?? ''}
                 onChange={(e) => patch({ annulled: (e.target.value || undefined) as RemitosFilterValues['annulled'] })}
-                className={`${fieldClass} w-full`}
+                data-active={values.annulled ? 'true' : undefined}
+                className={filterFieldClass(!!values.annulled, 'w-full')}
               >
                 <option value="">Todos</option>
                 <option value="only">Solo anulados</option>
