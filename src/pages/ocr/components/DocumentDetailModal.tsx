@@ -22,8 +22,7 @@ import { deleteDocument, fetchDocument, updateDocumentFields } from '@/store/ocr
 import { DocumentType } from '@/types/ocr.types';
 import { canManageOcrAnnul } from '@/utils/remitoAnnul';
 import { FilePreviewModal } from './FilePreviewModal';
-
-type PresenceStatus = 'si' | 'duda' | 'no';
+import { buildInitialForm, toUpdatePayload, type EditForm, type PresenceStatus } from '../remitoPresenceForm';
 
 const PRIMARY_FIELD_KEYS = new Set([
   'fecha',
@@ -54,14 +53,6 @@ const FIELD_LABELS: Record<string, string> = {
   productos: 'Items / productos',
 };
 
-interface EditForm {
-  fecha: string;
-  numeroRemito: string;
-  firmaEstado: PresenceStatus;
-  aclaracionEstado: PresenceStatus;
-  dniEstado: PresenceStatus;
-}
-
 interface Props {
   documentId: string;
   onClose:    () => void;
@@ -69,43 +60,6 @@ interface Props {
   /** Called after the remito was voided or unvoided, so the host refreshes its list. */
   onAnnulChanged?: () => void;
   submitting: boolean;
-}
-
-function normalizePresence(value: unknown): PresenceStatus {
-  const raw = String(value ?? '').trim().toLowerCase();
-  if (['si', 'sí', 'true', 'presente', 'detectado', 'ok'].includes(raw)) return 'si';
-  if (['duda', 'dudoso', 'incierto', 'revisar', 'probable'].includes(raw)) return 'duda';
-  return 'no';
-}
-
-function buildInitialForm(data: Record<string, string> | null | undefined): EditForm {
-  const ptoVenta = data?.['ptoVenta']?.trim() ?? '';
-  const nroRemito = data?.['nroRemito']?.trim() ?? data?.['numero']?.trim() ?? '';
-  const numeroRemito = ptoVenta && nroRemito ? `${ptoVenta}-${nroRemito}` : nroRemito;
-
-  return {
-    fecha: data?.['fecha'] ?? '',
-    numeroRemito,
-    firmaEstado: normalizePresence(data?.['firmaEstado'] ?? data?.['firmado']),
-    aclaracionEstado: normalizePresence(data?.['aclaracionEstado']),
-    dniEstado: normalizePresence(data?.['dniEstado']),
-  };
-}
-
-function toUpdatePayload(form: EditForm): Record<string, string> {
-  const cleanNumber = form.numeroRemito.trim();
-  const match = /^(\d{4,5})\s*[-–]\s*(\d{5,8})$/.exec(cleanNumber);
-
-  return {
-    fecha: form.fecha.trim(),
-    ...(match
-      ? { ptoVenta: match[1], nroRemito: match[2] }
-      : { nroRemito: cleanNumber }),
-    firmaEstado: form.firmaEstado,
-    firmado: form.firmaEstado === 'si' ? 'si' : 'no',
-    aclaracionEstado: form.aclaracionEstado,
-    dniEstado: form.dniEstado,
-  };
 }
 
 function buildExtraFields(data: Record<string, string> | null | undefined): Record<string, string> {
@@ -180,7 +134,7 @@ export function DocumentDetailModal({
     setSaving(true);
     const result = await dispatch(updateDocumentFields({
       id: doc.id,
-      fields: { ...extraFields, ...toUpdatePayload(form) },
+      fields: { ...extraFields, ...toUpdatePayload(form, buildInitialForm(doc.extractedData)) },
     }));
     setSaving(false);
 
