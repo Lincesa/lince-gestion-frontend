@@ -40,7 +40,8 @@ export function toUpdatePayload(form: EditForm, original: EditForm): Record<stri
       : { nroRemito: cleanNumber }),
     ...(form.firmaEstado !== original.firmaEstado && {
       firmaEstado: form.firmaEstado,
-      firmado: form.firmaEstado === 'si' ? 'si' : 'no',
+      // An uncertain signature is not evidence that the remito is unsigned.
+      firmado: form.firmaEstado === 'duda' ? '' : form.firmaEstado,
     }),
     ...(form.aclaracionEstado !== original.aclaracionEstado && { aclaracionEstado: form.aclaracionEstado }),
     ...(form.dniEstado !== original.dniEstado && { dniEstado: form.dniEstado }),

@@ -24,4 +24,14 @@ describe('remito presence while editing', () => {
       firmaEstado: 'si', firmado: 'si', aclaracionEstado: 'duda',
     });
   });
+
+  it('does not store an uncertain signature as not signed', () => {
+    const original = buildInitialForm({ fecha: '01/12/2026', firmaEstado: 'si' });
+    expect(toUpdatePayload({ ...original, firmaEstado: 'duda' }, original)).toMatchObject({
+      firmaEstado: 'duda', firmado: '',
+    });
+    expect(toUpdatePayload({ ...original, firmaEstado: 'no' }, original)).toMatchObject({
+      firmaEstado: 'no', firmado: 'no',
+    });
+  });
 });
