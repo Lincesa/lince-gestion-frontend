@@ -2,17 +2,24 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAppSelector } from '@/store';
 import { kpiTransporteApi, type KpiTransporteConfig } from '@/api/kpiTransporte';
 import reportHtml from './reporte-combustible.html?raw';
-import { buildReportDocument, canEditKpiTransporte, readBridgeMessage, type ReportConfig } from './reportBridge';
+import { buildReportDocument, canEditKpiTransporte, readBridgeMessage } from './reportBridge';
+import { SharedConfigSaver, type SaverEvent } from './sharedConfigSaver';
 
 /** Configuration edits arrive per keystroke; they are saved together after a pause. */
 const SAVE_DELAY_MS = 800;
 
-type Estado = { tipo: 'info' | 'guardando' | 'error'; texto: string };
+type Estado = { tipo: 'info' | 'guardando' | 'error'; texto: string; reintentable?: boolean };
 
 function describir(c: KpiTransporteConfig): Estado {
   if (!c.updatedAt) return { tipo: 'info', texto: 'Configuración compartida: todavía nadie guardó cambios.' };
   const cuando = new Date(c.updatedAt).toLocaleString('es-AR');
   return { tipo: 'info', texto: `Configuración compartida: guardada por ${c.updatedByName ?? 'alguien'} el ${cuando}.` };
+}
+
+function estadoDe(event: SaverEvent): Estado {
+  if (event.tipo === 'guardando') return { tipo: 'guardando', texto: 'Guardando la configuración compartida…' };
+  if (event.tipo === 'guardado') return describir(event.result);
+  return { tipo: 'error', texto: `No se guardó: ${event.mensaje}`, reintentable: event.reintentable };
 }
 
 /**
@@ -26,38 +33,22 @@ export function KpiTransportePage() {
   const [errorCarga, setErrorCarga] = useState('');
   const [estado, setEstado] = useState<Estado | null>(null);
   const frame = useRef<HTMLIFrameElement>(null);
-  const revision = useRef(0);
-  const pendiente = useRef<ReportConfig | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout>>();
-  const guardando = useRef(false);
+  const saver = useMemo(
+    () => new SharedConfigSaver(kpiTransporteApi.guardar, (e) => setEstado(estadoDe(e)), SAVE_DELAY_MS),
+    [],
+  );
 
   const cargar = useCallback(() => {
+    saver.reset(0); // nothing queued before the reload may be saved over the fresh copy
     setCargada(null);
     setErrorCarga('');
     kpiTransporteApi.config()
-      .then((c) => { revision.current = c.revision; setCargada(c); setEstado(describir(c)); })
+      .then((c) => { saver.reset(c.revision); setCargada(c); setEstado(describir(c)); })
       .catch((e: Error) => setErrorCarga(e.message));
-  }, []);
+  }, [saver]);
 
   useEffect(cargar, [cargar]);
-
-  const guardar = useCallback(async () => {
-    if (guardando.current || !pendiente.current) return;
-    const config = pendiente.current;
-    pendiente.current = null;
-    guardando.current = true;
-    setEstado({ tipo: 'guardando', texto: 'Guardando la configuración compartida…' });
-    try {
-      const guardada = await kpiTransporteApi.guardar(config, revision.current);
-      revision.current = guardada.revision;
-      setEstado(describir(guardada));
-    } catch (e) {
-      setEstado({ tipo: 'error', texto: (e as Error).message });
-    } finally {
-      guardando.current = false;
-      if (pendiente.current) timer.current = setTimeout(() => void guardar(), SAVE_DELAY_MS);
-    }
-  }, []);
+  useEffect(() => () => saver.dispose(), [saver]);
 
   useEffect(() => {
     const recibir = (event: MessageEvent) => {
@@ -67,17 +58,16 @@ export function KpiTransportePage() {
         setEstado({ tipo: 'error', texto: 'Tenés acceso de lectura: los cambios de configuración no se guardan.' });
         return;
       }
-      pendiente.current = config;
-      clearTimeout(timer.current);
-      timer.current = setTimeout(() => void guardar(), SAVE_DELAY_MS);
+      saver.queue(config);
     };
     window.addEventListener('message', recibir);
-    return () => {
-      window.removeEventListener('message', recibir);
-      clearTimeout(timer.current);
-      void guardar(); // do not lose an edit made right before leaving the page
-    };
-  }, [guardar, puedeEditar]);
+    return () => window.removeEventListener('message', recibir);
+  }, [saver, puedeEditar]);
+
+  const recargar = () => {
+    if (estado?.reintentable && !window.confirm('Recargar descarta los cambios de configuración que no se guardaron. ¿Seguir?')) return;
+    cargar();
+  };
 
   const srcDoc = useMemo(() => (cargada ? buildReportDocument(reportHtml, cargada.config) : ''), [cargada]);
 
@@ -89,9 +79,16 @@ export function KpiTransportePage() {
           <div className={`flex items-center gap-2 text-sm ${estado.tipo === 'error' ? 'text-red-600' : 'text-gray-500'}`}>
             <span>{estado.texto}</span>
             {estado.tipo === 'error' && puedeEditar && (
-              <button type="button" className="rounded border px-2 py-0.5 text-gray-700 hover:bg-gray-50" onClick={cargar}>
-                Recargar
-              </button>
+              <>
+                {estado.reintentable && (
+                  <button type="button" className="rounded border px-2 py-0.5 text-gray-700 hover:bg-gray-50" onClick={() => void saver.retry()}>
+                    Reintentar
+                  </button>
+                )}
+                <button type="button" className="rounded border px-2 py-0.5 text-gray-700 hover:bg-gray-50" onClick={recargar}>
+                  Recargar
+                </button>
+              </>
             )}
           </div>
         )}
