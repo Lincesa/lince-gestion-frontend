@@ -32,6 +32,32 @@ function bridgeScript(config: ReportConfig | null): string {
     }
     return setItem.apply(this, arguments);
   };
+
+  // Month files (Trello #113). agregarArchivos is the report's single entry point
+  // (folder, picker and drag & drop). Stored files are fed through the original;
+  // files a user adds are sent to the page once the report recognized them.
+  var STORED_TYPES = ['ypf', 'satelital', 'form'];
+  window.addEventListener('DOMContentLoaded', function () {
+    var original = window.agregarArchivos;
+    if (typeof original !== 'function') return;
+    window.agregarArchivos = async function (files) {
+      var list = Array.prototype.slice.call(files || []);
+      await original.call(this, list);
+      var month = list.filter(function (f) {
+        return S.archivos.some(function (a) {
+          return a.nombre === f.name && a.tam === f.size && a.estado === 'ok' && STORED_TYPES.indexOf(a.tipo) >= 0;
+        });
+      });
+      if (month.length) parent.postMessage({ source: ${JSON.stringify(MESSAGE_SOURCE)}, type: 'files', files: month }, '*');
+    };
+    window.addEventListener('message', async function (event) {
+      var data = event.data;
+      if (event.source !== parent || !data || data.source !== ${JSON.stringify(MESSAGE_SOURCE)} || data.type !== 'load-files') return;
+      await original(data.files.map(function (f) {
+        return new File([f.bytes], f.name, { lastModified: f.lastModified || Date.now() });
+      }));
+    });
+  });
 })();`;
 }
 
@@ -42,6 +68,19 @@ export function buildReportDocument(reportHtml: string, config: ReportConfig | n
   if (!head) return tag + reportHtml;
   const at = head.index + head[0].length;
   return reportHtml.slice(0, at) + tag + reportHtml.slice(at);
+}
+
+/** Month files the report recognized after a user added them, or null for any other message. */
+export function readFilesMessage(event: Pick<MessageEvent, 'source' | 'data'>, frame: Window | null): File[] | null {
+  if (!frame || event.source !== frame) return null;
+  const data = event.data as { source?: unknown; type?: unknown; files?: unknown } | null;
+  if (!data || data.source !== MESSAGE_SOURCE || data.type !== 'files' || !Array.isArray(data.files)) return null;
+  return data.files.filter((f): f is File => f instanceof File);
+}
+
+/** Message that feeds stored month files into the report. */
+export function loadFilesMessage(files: { name: string; lastModified: number | null; bytes: ArrayBuffer }[]) {
+  return { source: MESSAGE_SOURCE, type: 'load-files', files };
 }
 
 /** The configuration posted by the report frame, or null for any other message. */

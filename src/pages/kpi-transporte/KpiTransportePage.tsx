@@ -1,14 +1,32 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAppSelector } from '@/store';
-import { kpiTransporteApi, type KpiTransporteConfig } from '@/api/kpiTransporte';
+import { kpiTransporteApi, type KpiTransporteArchivo, type KpiTransporteConfig } from '@/api/kpiTransporte';
 import reportHtml from './reporte-combustible.html?raw';
-import { buildReportDocument, canEditKpiTransporte, readBridgeMessage } from './reportBridge';
+import {
+  buildReportDocument, canEditKpiTransporte, loadFilesMessage, readBridgeMessage, readFilesMessage,
+} from './reportBridge';
 import { SharedConfigSaver, type SaverEvent } from './sharedConfigSaver';
 
 /** Configuration edits arrive per keystroke; they are saved together after a pause. */
 const SAVE_DELAY_MS = 800;
 
 type Estado = { tipo: 'info' | 'guardando' | 'error'; texto: string; reintentable?: boolean };
+type AvisoArchivos = { tipo: 'info' | 'error'; texto: string };
+
+/** Stored files are downloaded a few at a time before feeding them to the report. */
+const PARALLEL_DOWNLOADS = 4;
+
+async function descargarTodos(archivos: KpiTransporteArchivo[]) {
+  const result: { name: string; lastModified: number | null; bytes: ArrayBuffer }[] = [];
+  for (let i = 0; i < archivos.length; i += PARALLEL_DOWNLOADS) {
+    const lote = archivos.slice(i, i + PARALLEL_DOWNLOADS);
+    const bytes = await Promise.all(lote.map((a) => kpiTransporteApi.contenido(a.id)));
+    lote.forEach((a, j) => result.push({ name: a.fileName, lastModified: a.lastModified, bytes: bytes[j] }));
+  }
+  return result;
+}
+
+const kb = (size: number) => (size < 1024 * 1024 ? `${Math.max(1, Math.round(size / 1024))} KB` : `${(size / 1024 / 1024).toFixed(1)} MB`);
 
 function describir(c: KpiTransporteConfig): Estado {
   if (!c.updatedAt) return { tipo: 'info', texto: 'Configuración compartida: todavía nadie guardó cambios.' };
@@ -32,6 +50,9 @@ export function KpiTransportePage() {
   const [cargada, setCargada] = useState<KpiTransporteConfig | null>(null);
   const [errorCarga, setErrorCarga] = useState('');
   const [estado, setEstado] = useState<Estado | null>(null);
+  const [archivos, setArchivos] = useState<KpiTransporteArchivo[]>([]);
+  const [avisoArchivos, setAvisoArchivos] = useState<AvisoArchivos | null>(null);
+  const [verArchivos, setVerArchivos] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
   const saver = useMemo(
     () => new SharedConfigSaver(kpiTransporteApi.guardar, (e) => setEstado(estadoDe(e)), SAVE_DELAY_MS),
@@ -42,8 +63,8 @@ export function KpiTransportePage() {
     saver.reset(0); // nothing queued before the reload may be saved over the fresh copy
     setCargada(null);
     setErrorCarga('');
-    kpiTransporteApi.config()
-      .then((c) => { saver.reset(c.revision); setCargada(c); setEstado(describir(c)); })
+    Promise.all([kpiTransporteApi.config(), kpiTransporteApi.archivos()])
+      .then(([c, files]) => { saver.reset(c.revision); setArchivos(files); setCargada(c); setEstado(describir(c)); })
       .catch((e: Error) => setErrorCarga(e.message));
   }, [saver]);
 
@@ -60,13 +81,59 @@ export function KpiTransportePage() {
       }
       saver.queue(config);
     };
+    const recibirArchivos = (event: MessageEvent) => {
+      const files = readFilesMessage(event, frame.current?.contentWindow ?? null);
+      if (!files?.length) return;
+      if (!puedeEditar) {
+        setAvisoArchivos({ tipo: 'info', texto: 'Tenés acceso de lectura: los archivos que cargues se ven solo en tu pantalla.' });
+        return;
+      }
+      setAvisoArchivos({ tipo: 'info', texto: `Guardando ${files.length} archivo(s) para todos…` });
+      kpiTransporteApi.subirArchivos(files)
+        .then(({ archivos: lista, resumen }) => {
+          setArchivos(lista);
+          const partes = [
+            resumen.agregados && `${resumen.agregados} nuevo(s)`,
+            resumen.reemplazados && `${resumen.reemplazados} reemplazado(s)`,
+            resumen.repetidos && `${resumen.repetidos} ya estaban guardados`,
+          ].filter(Boolean);
+          setAvisoArchivos({ tipo: 'info', texto: `Archivos guardados para todos: ${partes.join(', ')}.` });
+        })
+        .catch((e: Error) => setAvisoArchivos({ tipo: 'error', texto: `No se guardaron los archivos: ${e.message}` }));
+    };
+    window.addEventListener('message', recibirArchivos);
     window.addEventListener('message', recibir);
-    return () => window.removeEventListener('message', recibir);
+    return () => {
+      window.removeEventListener('message', recibir);
+      window.removeEventListener('message', recibirArchivos);
+    };
   }, [saver, puedeEditar]);
 
   const recargar = () => {
     if (estado?.reintentable && !window.confirm('Recargar descarta los cambios de configuración que no se guardaron. ¿Seguir?')) return;
     cargar();
+  };
+
+  /** Feeds the stored month files into the report each time it (re)loads. */
+  const alCargarReporte = useCallback(() => {
+    const target = frame.current?.contentWindow;
+    if (!target || !archivos.length) return;
+    setAvisoArchivos({ tipo: 'info', texto: `Cargando ${archivos.length} archivo(s) guardado(s)…` });
+    descargarTodos(archivos)
+      .then((files) => {
+        target.postMessage(loadFilesMessage(files), '*', files.map((f) => f.bytes));
+        setAvisoArchivos(null);
+      })
+      .catch((e: Error) => setAvisoArchivos({ tipo: 'error', texto: `No se pudieron cargar los archivos guardados: ${e.message}` }));
+    // archivos is read when the report loads; later list changes do not reload it
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cargada]);
+
+  const eliminar = (a: KpiTransporteArchivo) => {
+    if (!window.confirm(`¿Quitar "${a.fileName}" para todos? El reporte lo deja de usar la próxima vez que se abra.`)) return;
+    kpiTransporteApi.eliminarArchivo(a.id)
+      .then((lista) => { setArchivos(lista); setAvisoArchivos({ tipo: 'info', texto: `Se quitó "${a.fileName}". Recargá la página para recalcular sin ese archivo.` }); })
+      .catch((e: Error) => setAvisoArchivos({ tipo: 'error', texto: `No se pudo quitar: ${e.message}` }));
   };
 
   const srcDoc = useMemo(() => (cargada ? buildReportDocument(reportHtml, cargada.config) : ''), [cargada]);
@@ -95,10 +162,46 @@ export function KpiTransportePage() {
       </div>
       {errorCarga && <p className="text-sm text-red-600">No se pudo cargar la configuración: {errorCarga}</p>}
       {cargada && (
+        <div className="rounded border bg-white px-3 py-2 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button type="button" className="font-medium text-gray-700 hover:underline" onClick={() => setVerArchivos((v) => !v)}>
+              {verArchivos ? '▾' : '▸'} Archivos del mes guardados ({archivos.length})
+            </button>
+            {avisoArchivos && (
+              <span className={avisoArchivos.tipo === 'error' ? 'text-red-600' : 'text-gray-500'}>{avisoArchivos.texto}</span>
+            )}
+          </div>
+          {verArchivos && (
+            archivos.length === 0 ? (
+              <p className="mt-2 text-gray-500">
+                Todavía no hay archivos guardados. {puedeEditar ? 'Cargalos en el reporte (carpeta Inputs o arrastrándolos) y quedan guardados para todos.' : ''}
+              </p>
+            ) : (
+              <ul className="mt-2 max-h-40 divide-y overflow-auto">
+                {archivos.map((a) => (
+                  <li key={a.id} className="flex items-center justify-between gap-2 py-1">
+                    <span className="truncate">{a.fileName}</span>
+                    <span className="flex shrink-0 items-center gap-3 text-gray-500">
+                      <span>{kb(a.size)} · {a.uploadedByName ?? '—'} · {new Date(a.createdAt).toLocaleDateString('es-AR')}</span>
+                      {puedeEditar && (
+                        <button type="button" className="rounded border px-2 py-0.5 text-gray-700 hover:bg-gray-50" onClick={() => eliminar(a)}>
+                          Quitar
+                        </button>
+                      )}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )
+          )}
+        </div>
+      )}
+      {cargada && (
         <iframe
           ref={frame}
           title="Reporte de combustible, km y velocidad"
           srcDoc={srcDoc}
+          onLoad={alCargarReporte}
           className="min-h-0 flex-1 rounded border bg-white"
         />
       )}
