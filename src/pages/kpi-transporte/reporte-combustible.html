@@ -1,0 +1,2117 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reporte de Combustible</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f4f6f9;
+  --surface: #ffffff;
+  --surface-2: #f8f9fb;
+  --border: #e3e7ee;
+  --border-strong: #cfd6e1;
+  --text: #1b2430;
+  --text-2: #5b6676;
+  --text-3: #8a94a3;
+  --brand: #622467;
+  --brand-2: #56215a;
+  --accent: #6e2864;
+  --accent-soft: #f4eaf3;
+  --hero-a: #622467;
+  --hero-b: #56215a;
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --good: #0aac23; --good-bg: #e6f6e9; --good-text: #0b6b1c;
+  --warn: #fbb315; --warn-bg: #fff6df; --warn-text: #8a5a00;
+  --crit: #dc3c3d; --crit-bg: #fde9e9; --crit-text: #a12223;
+  --muted-bg: #eef1f5;
+  --input-bg: #fffbe6;
+  --shadow: 0 1px 2px rgba(16,24,40,.05), 0 1px 3px rgba(16,24,40,.06);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #12161c; --surface: #1a1f27; --surface-2: #20262f; --border: #2c333e; --border-strong: #3a4350;
+    --text: #e8ecf1; --text-2: #a5afbd; --text-3: #7c8796; --brand: #d9a7d3; --brand-2: #c58bc0;
+    --accent: #b46aab; --accent-soft: #33202f; --hero-a: #4a1b4f; --hero-b: #3a1640; --series-1: #338ced; --series-2: #e76624;
+    --good-bg: #13301a; --good-text: #6fd77f; --warn-bg: #3a2d0c; --warn-text: #f5c75a; --crit-bg: #3d1919; --crit-text: #f08a8a;
+    --muted-bg: #252b34; --input-bg: #2a2614; --shadow: none;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #12161c; --surface: #1a1f27; --surface-2: #20262f; --border: #2c333e; --border-strong: #3a4350;
+  --text: #e8ecf1; --text-2: #a5afbd; --text-3: #7c8796; --brand: #d9a7d3; --brand-2: #c58bc0;
+  --accent: #b46aab; --accent-soft: #33202f; --hero-a: #4a1b4f; --hero-b: #3a1640; --series-1: #338ced; --series-2: #e76624;
+  --good-bg: #13301a; --good-text: #6fd77f; --warn-bg: #3a2d0c; --warn-text: #f5c75a; --crit-bg: #3d1919; --crit-text: #f08a8a;
+  --muted-bg: #252b34; --input-bg: #2a2614; --shadow: none;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
+a { color: var(--accent); }
+header.top { background: linear-gradient(110deg, var(--hero-a), var(--hero-b)); color: #fff; padding: 14px 24px 0; }
+.top-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.top h1 { font-size: 17px; margin: 0; font-weight: 600; letter-spacing: .2px; }
+.top .sub { font-size: 12px; opacity: .75; }
+.top .spacer { flex: 1; }
+.top .btn-ghost { background: rgba(255,255,255,.12); color: #fff; border: 1px solid rgba(255,255,255,.25); }
+nav.tabs { display: flex; gap: 2px; margin-top: 12px; overflow-x: auto; scrollbar-width: none; }
+nav.tabs button { background: transparent; border: 0; color: rgba(255,255,255,.75); padding: 9px 14px; font: inherit; font-weight: 500; cursor: pointer; border-radius: 6px 6px 0 0; white-space: nowrap; }
+nav.tabs button:hover { color: #fff; background: rgba(255,255,255,.08); }
+nav.tabs button.on { background: var(--bg); color: var(--text); }
+main { padding: 20px 24px 48px; max-width: 1500px; margin: 0 auto; }
+section.tab { display: none; }
+section.tab.on { display: block; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow); padding: 16px 18px; margin-bottom: 18px; }
+.card h2 { font-size: 15px; margin: 0 0 4px; font-weight: 600; }
+.card h2 .num { color: var(--accent); font-weight: 500; margin-right: 6px; }
+.card .hint { color: var(--text-2); font-size: 12.5px; margin: 0 0 12px; }
+.note { color: var(--text-2); font-size: 12px; margin-top: 10px; }
+.btn { font: inherit; font-weight: 500; border-radius: 7px; padding: 7px 13px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.btn:hover { background: var(--surface-2); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primary:hover { filter: brightness(1.05); }
+.btn.danger { color: var(--crit-text); }
+.btn:disabled { opacity: .5; cursor: default; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.month-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.month-bar label { font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .6px; color: var(--text-2); }
+select, input[type=text], input[type=number], input[type=date], input[type=datetime-local], textarea { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border-strong); border-radius: 7px; padding: 6px 9px; }
+select.big { font-weight: 600; font-size: 15px; background: var(--surface); border-color: var(--accent); color: var(--text); }
+.hero { background: linear-gradient(110deg, var(--hero-a), var(--hero-b)); color: #fff; border-radius: 14px; padding: 20px 24px; margin-bottom: 18px; }
+.hero .k { font-size: 12.5px; opacity: .8; }
+.hero .t { font-size: 28px; font-weight: 700; line-height: 1.2; margin: 2px 0; }
+.hero .s { font-size: 14px; opacity: .9; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 18px; }
+.kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; box-shadow: var(--shadow); }
+.kpi .lbl { font-size: 11.5px; font-weight: 600; letter-spacing: .5px; text-transform: uppercase; color: var(--text-2); }
+.kpi .val { font-size: 26px; font-weight: 700; color: var(--brand); margin-top: 4px; font-variant-numeric: tabular-nums; }
+.kpi .det { font-size: 12px; color: var(--text-2); margin-top: 2px; }
+.tbl-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
+table.t { border-collapse: collapse; width: 100%; font-size: 13px; }
+table.t th { background: var(--surface-2); color: var(--text-2); font-weight: 600; font-size: 11.5px; text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; position: sticky; top: 0; z-index: 1; }
+table.t th.n, table.t td.n { text-align: right; }
+table.t td { padding: 7px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; font-variant-numeric: tabular-nums; }
+table.t tr:last-child td { border-bottom: 0; }
+table.t tr.total td { font-weight: 700; background: var(--surface-2); border-top: 1px solid var(--border-strong); }
+table.t td.wrap { white-space: normal; min-width: 260px; }
+table.t th.sortable { cursor: pointer; }
+table.t th.sortable:hover { color: var(--text); }
+.grey { color: var(--text-3); font-style: italic; }
+.pill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+.pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.s-good { background: var(--good-bg); color: var(--good-text); }
+.s-warn { background: var(--warn-bg); color: var(--warn-text); }
+.s-crit { background: var(--crit-bg); color: var(--crit-text); }
+.s-none { background: var(--muted-bg); color: var(--text-2); }
+td.c-good { background: var(--good-bg); color: var(--good-text); font-weight: 600; }
+td.c-warn { background: var(--warn-bg); color: var(--warn-text); font-weight: 600; }
+td.c-crit { background: var(--crit-bg); color: var(--crit-text); font-weight: 600; }
+.sev-Alta { color: var(--crit-text); font-weight: 600; }
+.sev-Media { color: var(--warn-text); font-weight: 600; }
+.sev-Baja { color: var(--text-2); }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+@media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } main { padding: 16px; } header.top { padding: 12px 16px 0; } }
+.chart-box { position: relative; height: 290px; }
+.drop { border: 2px dashed var(--border-strong); border-radius: 10px; padding: 26px; text-align: center; color: var(--text-2); background: var(--surface-2); transition: .15s; }
+.drop.over { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+.drop strong { color: var(--text); }
+.files-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-top: 16px; }
+.files-col h3 { font-size: 13px; margin: 0 0 6px; display: flex; justify-content: space-between; }
+.files-col ul { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; }
+.files-col li { padding: 6px 10px; border-bottom: 1px solid var(--border); font-size: 12.5px; display: flex; gap: 8px; justify-content: space-between; }
+.files-col li:last-child { border-bottom: 0; }
+.files-col li .meta { color: var(--text-3); white-space: nowrap; }
+.files-col li.err { color: var(--crit-text); }
+.files-col .empty { color: var(--text-3); font-size: 12.5px; padding: 8px 10px; }
+.status { padding: 10px 12px; border-radius: 8px; font-size: 13px; margin-top: 12px; }
+.status.ok { background: var(--good-bg); color: var(--good-text); }
+.status.err { background: var(--crit-bg); color: var(--crit-text); white-space: pre-wrap; }
+.status.info { background: var(--accent-soft); color: var(--text); }
+.toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+.toolbar .grow { flex: 1; }
+.subtabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+.subtabs button { font: inherit; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-2); border-radius: 999px; padding: 5px 12px; cursor: pointer; }
+.subtabs button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+table.edit td { padding: 3px 4px; }
+table.edit input, table.edit select { width: 100%; min-width: 110px; padding: 4px 6px; border-radius: 5px; background: var(--input-bg); }
+table.edit td.del { width: 36px; text-align: center; }
+.chk-list { display: flex; gap: 6px; flex-wrap: wrap; }
+.chk-list label { border: 1px solid var(--border-strong); border-radius: 999px; padding: 3px 10px; font-size: 12.5px; cursor: pointer; user-select: none; }
+.chk-list input { margin: 0 4px 0 0; vertical-align: -1px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-2); margin-top: 8px; }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; background: var(--c); }
+.prov-row td { font-weight: 600; background: var(--surface-2); }
+.loc-row td:first-child { padding-left: 26px; color: var(--text-2); }
+.empty-state { text-align: center; padding: 50px 20px; color: var(--text-2); }
+.empty-state h3 { color: var(--text); margin: 0 0 6px; }
+.progress { height: 4px; background: var(--muted-bg); border-radius: 4px; overflow: hidden; margin-top: 10px; display: none; }
+.progress div { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+.small { font-size: 12px; color: var(--text-2); }
+.obs-list td.wrap a { word-break: break-all; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-row">
+    <div>
+      <h1>Reporte de combustible, km y velocidad</h1>
+      <div class="sub">Lince S.A. · Satelital, YPF en Ruta y Form de choferes</div>
+    </div>
+    <div class="spacer"></div>
+    <button class="btn btn-ghost" id="btnTema" title="Cambiar tema">◐ Tema</button>
+    <button class="btn btn-ghost" id="btnExportar" disabled>⬇ Exportar resultados a Excel</button>
+  </div>
+  <nav class="tabs" id="tabs">
+    <button data-tab="datos" class="on">1 · Datos</button>
+    <button data-tab="tablero">Tablero</button>
+    <button data-tab="precios">Precios</button>
+    <button data-tab="info">Info adicional</button>
+    <button data-tab="alertas">Alertas</button>
+    <button data-tab="detalle">Detalle</button>
+    <button data-tab="config">Configuración</button>
+  </nav>
+</header>
+
+<main>
+  <!-- ============================== DATOS -->
+  <section class="tab on" id="tab-datos">
+    <div class="card">
+      <h2>Cargar archivos del mes</h2>
+      <p class="hint">Los archivos se procesan en esta computadora: no se suben a ningún servidor. Se puede elegir la carpeta <b>Inputs</b> completa (con las subcarpetas YPF, Satelital y Form) o arrastrar los archivos. Cada archivo se reconoce solo por su contenido.</p>
+      <div class="drop" id="drop">
+        <div><strong>Arrastrá acá los archivos o la carpeta Inputs</strong></div>
+        <div class="small" style="margin:6px 0 12px">Reportes de YPF en Ruta · reportes satelitales (uno por camión por mes) · export del Google Form · opcional: el Excel actual para traer la configuración</div>
+        <div class="row" style="justify-content:center">
+          <button class="btn primary" id="btnCarpeta">📁 Elegir carpeta Inputs</button>
+          <button class="btn" id="btnArchivos">📄 Agregar archivos</button>
+          <button class="btn danger" id="btnLimpiar">Quitar todos</button>
+        </div>
+        <input type="file" id="inpCarpeta" webkitdirectory directory multiple hidden>
+        <input type="file" id="inpArchivos" multiple accept=".xlsx,.xls" hidden>
+      </div>
+      <div class="progress" id="prog"><div></div></div>
+      <div class="files-grid">
+        <div class="files-col"><h3>YPF en Ruta <span class="small" id="cntYPF"></span></h3><ul id="lstYPF"></ul></div>
+        <div class="files-col"><h3>Satelital <span class="small" id="cntSAT"></span></h3><ul id="lstSAT"></ul></div>
+        <div class="files-col"><h3>Form de choferes <span class="small" id="cntFORM"></span></h3><ul id="lstFORM"></ul></div>
+        <div class="files-col"><h3>Otros <span class="small" id="cntOTRO"></span></h3><ul id="lstOTRO"></ul></div>
+      </div>
+      <div id="estado"></div>
+    </div>
+    <div class="card">
+      <h2>Cómo se usa cada mes</h2>
+      <ol class="small" style="margin:6px 0 0 18px;line-height:1.7">
+        <li>Descargar el reporte de YPF en Ruta del mes (el original, no el convertido) y los reportes satelitales de cada camión (mes completo).</li>
+        <li>Descargar las respuestas del Form de choferes (.xlsx). Se pueden dejar todos los archivos (Google Form viejo y el de gestión): se combinan y se descartan las respuestas repetidas.</li>
+        <li>Elegir la carpeta Inputs del año (o arrastrar los archivos). El reporte se calcula solo, con todos los meses que haya.</li>
+        <li>Revisar <b>Alertas</b> y luego el <b>Tablero</b>. Si cambia un chofer, una capacidad o un parámetro, se corrige en <b>Configuración</b> y se recalcula al instante.</li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- ============================== TABLERO -->
+  <section class="tab" id="tab-tablero">
+    <div class="month-bar"><label for="selMes">Mes</label><select class="big" id="selMes"></select><span class="small" id="tabSub"></span></div>
+    <div id="tableroBody"></div>
+  </section>
+
+  <!-- ============================== PRECIOS -->
+  <section class="tab" id="tab-precios">
+    <div class="card">
+      <div class="toolbar">
+        <label class="small"><b>Mes</b></label><select id="pMes"></select>
+        <label class="small"><b>Quincena</b></label><select id="pQuin"><option value="">Ambas</option><option>1ra quincena</option><option>2da quincena</option></select>
+        <div class="chk-list" id="pProv"></div>
+      </div>
+    </div>
+    <div id="preciosBody"></div>
+  </section>
+
+  <!-- ============================== INFO -->
+  <section class="tab" id="tab-info">
+    <div class="month-bar"><label>Mes</label><span id="infoMes" style="font-weight:600"></span><span class="small">(se cambia en el Tablero)</span></div>
+    <div id="infoBody"></div>
+  </section>
+
+  <!-- ============================== ALERTAS -->
+  <section class="tab" id="tab-alertas">
+    <div class="card">
+      <div class="toolbar">
+        <select id="aMes"></select>
+        <select id="aSev"><option value="">Todas las prioridades</option><option>Alta</option><option>Media</option><option>Baja</option></select>
+        <select id="aTipo"><option value="">Todos los tipos</option></select>
+        <select id="aDom"><option value="">Todos los camiones</option></select>
+        <span class="grow"></span><span class="small" id="aCnt"></span>
+      </div>
+      <div class="tbl-wrap" id="aTabla"></div>
+    </div>
+  </section>
+
+  <!-- ============================== DETALLE -->
+  <section class="tab" id="tab-detalle">
+    <div class="subtabs" id="dTabs"></div>
+    <div class="card">
+      <div class="toolbar">
+        <select id="dMes"></select>
+        <input type="text" id="dBuscar" placeholder="Buscar (camión, chofer, localidad...)" style="min-width:240px">
+        <span class="grow"></span><span class="small" id="dCnt"></span>
+        <button class="btn" id="dExport">⬇ Esta tabla a Excel</button>
+      </div>
+      <p class="hint" id="dHint"></p>
+      <div class="tbl-wrap" id="dTabla" style="max-height:70vh;overflow:auto"></div>
+    </div>
+  </section>
+
+  <!-- ============================== CONFIG -->
+  <section class="tab" id="tab-config">
+    <div class="card">
+      <h2>Configuración</h2>
+      <p class="hint">Lo único que se completa a mano. Se guarda en este navegador; con "Exportar configuración" se obtiene un archivo para pasarla a otra computadora o al sistema. Cualquier cambio recalcula el reporte al instante.</p>
+      <div class="row">
+        <button class="btn" id="cImportExcel">⬆ Traer desde el Excel actual</button>
+        <button class="btn" id="cExportJSON">⬇ Exportar configuración</button>
+        <button class="btn" id="cImportJSON">⬆ Importar configuración</button>
+        <button class="btn danger" id="cReset">Restaurar valores iniciales</button>
+        <input type="file" id="inpAdj" accept="image/*,application/pdf" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0"><input type="file" id="inpCfgExcel" accept=".xlsx" hidden><input type="file" id="inpCfgJSON" accept=".json" hidden>
+      </div>
+      <div id="cEstado"></div>
+    </div>
+    <div class="subtabs" id="cTabs"></div>
+    <div class="card" id="cBody"></div>
+  </section>
+</main>
+
+<!-- =============================================================================
+     MOTOR DE CÁLCULO (independiente de la interfaz; se puede reutilizar en el servidor)
+     ============================================================================= -->
+<script id="motor">
+/* =============================================================================
+   MOTOR DE CÁLCULO — Reporte de combustible, km y velocidad (Lince S.A.)
+   -----------------------------------------------------------------------------
+   Réplica en JavaScript de las 16 consultas de Power Query del Excel
+   REPORTE_COMBUSTIBLE_2026.xlsx. No depende del navegador: recibe filas ya leídas
+   de los archivos (matrices) y una configuración, y devuelve tablas de resultados.
+   Se puede usar tal cual en Node.js (module.exports) o en el navegador (window.Motor).
+
+   Convención de fechas: todas las fechas/horas se manejan como milisegundos
+   "naive" (hora local de Argentina guardada como si fuera UTC). Así no hay
+   corrimientos por zona horaria. Fechas sin hora: texto "AAAA-MM-DD".
+   ============================================================================= */
+(function (root) {
+  'use strict';
+
+  // ---------------------------------------------------------------- utilidades
+  const DIA = 86400000;
+  const isNum = (v) => typeof v === 'number' && isFinite(v);
+  const nz = (v) => (v == null ? 0 : v);
+  const sum = (arr) => arr.reduce((a, b) => a + (b == null ? 0 : b), 0);
+  const pad = (n) => (n < 10 ? '0' : '') + n;
+
+  // Redondeo "al par" (igual que Number.Round de Power Query)
+  function round(x, d) {
+    if (x == null || !isFinite(x)) return x;
+    const m = Math.pow(10, d || 0);
+    const v = x * m;
+    const f = Math.floor(v);
+    const diff = v - f;
+    let r;
+    if (Math.abs(diff - 0.5) < 1e-9) r = f % 2 === 0 ? f : f + 1;
+    else r = Math.round(v);
+    return r / m;
+  }
+
+  const mkDT = (y, mo, d, h, mi, s, ms) => Date.UTC(y, mo - 1, d, h || 0, mi || 0, s || 0, ms || 0);
+  const serialToDT = (s) => Math.round((s - 25569) * DIA);
+  const dateKey = (t) => { const d = new Date(t); return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()); };
+  const monthKey = (t) => { const d = new Date(t); return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1); };
+  const keyToDT = (k) => { const p = k.split('-').map(Number); return mkDT(p[0], p[1], p[2]); };
+  const ddmm = (k) => k.slice(8, 10) + '/' + k.slice(5, 7);
+  const ddmmyyyy = (k) => k.slice(8, 10) + '/' + k.slice(5, 7) + '/' + k.slice(0, 4);
+
+  function mesesEntre(k1, k2) {
+    let y = +k1.slice(0, 4), m = +k1.slice(5, 7);
+    const y2 = +k2.slice(0, 4), m2 = +k2.slice(5, 7);
+    const out = [];
+    while (y < y2 || (y === y2 && m <= m2)) { out.push(y + '-' + pad(m)); m++; if (m > 12) { m = 1; y++; } }
+    return out;
+  }
+
+  const txt = (v) => (v == null ? null : String(v));
+  const up = (v) => (v == null ? '' : String(v).trim().toUpperCase());
+
+  function normDominio(v) {
+    if (v == null) return null;
+    const t = String(v).trim().toUpperCase().replace(/[ \-.]/g, '');
+    return t === '' ? null : t;
+  }
+  function normProvincia(v) {
+    if (v == null) return null;
+    return String(v).trim().toUpperCase().replace(/Á/g, 'A').replace(/É/g, 'E').replace(/Í/g, 'I').replace(/Ó/g, 'O').replace(/Ú/g, 'U');
+  }
+  function toNumber(v) {
+    if (v == null || v === '') return null;
+    if (isNum(v)) return v;
+    const s = String(v).trim();
+    if (s === '' || !/^[-+]?\d*\.?\d+(e[-+]?\d+)?$/i.test(s)) return null;
+    return parseFloat(s);
+  }
+  // Fecha cualquiera (serial de Excel, Date, o texto dd/mm/aaaa [hh:mm:ss]) -> ms
+  function parseFechaYPF(v) {
+    if (v == null || v === '') return null;
+    if (isNum(v)) return serialToDT(v);
+    if (v instanceof Date) return mkDT(v.getFullYear(), v.getMonth() + 1, v.getDate(), v.getHours(), v.getMinutes(), v.getSeconds());
+    const p = String(v).trim().split(/\s+/);
+    const d = p[0].split(/[\/\-]/).map(Number);
+    if (d.length < 3 || d.some(isNaN)) return null;
+    let h = 0, mi = 0, s = 0;
+    if (p.length > 1) {
+      const t = p[1].split(':').map(Number);
+      h = t[0] || 0; mi = t[1] || 0; s = t[2] || 0;
+      if (p[2] && /PM/i.test(p[2]) && h < 12) h += 12;
+      if (p[2] && /AM/i.test(p[2]) && h === 12) h = 0;
+    }
+    return mkDT(d[2], d[1], d[0], h, mi, s);
+  }
+  const MESES = { ENE: 1, FEB: 2, MAR: 3, ABR: 4, MAY: 5, JUN: 6, JUL: 7, AGO: 8, SEP: 9, SET: 9, OCT: 10, NOV: 11, DIC: 12 };
+  // Fecha del satelital: "03 Ago 2026 11:53:16"
+  function parseFechaSat(v) {
+    if (v == null || v === '') return null;
+    if (isNum(v)) return serialToDT(v);
+    if (v instanceof Date) return mkDT(v.getFullYear(), v.getMonth() + 1, v.getDate(), v.getHours(), v.getMinutes(), v.getSeconds());
+    const p = String(v).trim().split(/\s+/);
+    if (p.length < 4) return null;
+    const mes = MESES[p[1].slice(0, 3).toUpperCase()];
+    if (!mes) return null;
+    const t = p[3].split(':').map(Number);
+    return mkDT(+p[2], mes, +p[0], t[0] || 0, t[1] || 0, t[2] || 0);
+  }
+  function parseFechaSolo(v) { // -> "AAAA-MM-DD"
+    const t = parseFechaYPF(v);
+    return t == null ? null : dateKey(t);
+  }
+
+  // Litros o km tipeados por los choferes (misma regla que Fx[NumeroForm])
+  function numeroForm(v, esLitros) {
+    let n;
+    if (v == null) n = null;
+    else if (isNum(v)) n = v;
+    else {
+      const t0 = String(v).trim().toUpperCase();
+      const valido = t0 !== '' && /^[0-9,. ]*$/.test(t0);
+      let t1;
+      if (esLitros) {
+        const a = t0.split(', ').join(',').split('. ').join('.').split(' ,').join(',').split(' .').join('.');
+        const b = (!a.includes(',') && !a.includes('.') && a.split(' ').length === 2) ? a.replace(' ', '.') : a.replace(/ /g, '');
+        t1 = b.replace(/,/g, '.');
+      } else t1 = t0.replace(/[ .,]/g, '');
+      if (!valido) n = null;
+      else {
+        n = /^\d*\.?\d+$/.test(t1) ? parseFloat(t1) : null;
+      }
+    }
+    if (n != null && esLitros && n >= 1000) n = n / 1000;
+    return n;
+  }
+
+  const linkMapa = (lat, lon) => (lat == null || lon == null) ? null :
+    'https://www.google.com/maps?q=' + Number(lat).toFixed(6) + ',' + Number(lon).toFixed(6);
+
+  // Agrupa filas por una clave -> Map (conserva el orden de aparición)
+  function groupBy(arr, keyFn) {
+    const m = new Map();
+    for (const r of arr) { const k = keyFn(r); let g = m.get(k); if (!g) { g = []; m.set(k, g); } g.push(r); }
+    return m;
+  }
+  const sortBy = (arr, ...fns) => arr.slice().sort((a, b) => {
+    for (const f of fns) {
+      const [fn, dir] = Array.isArray(f) ? f : [f, 1];
+      const x = fn(a), y = fn(b);
+      if (x == null && y == null) continue;
+      if (x == null) return -1 * dir;
+      if (y == null) return 1 * dir;
+      if (x < y) return -1 * dir;
+      if (x > y) return 1 * dir;
+    }
+    return 0;
+  });
+
+  // ---------------------------------------------------------------- configuración por defecto
+  const PARAMETROS_DEFECTO = {
+    'Velocidad normal máxima': 85,
+    'Velocidad exceso tipo 1 máxima': 90,
+    'Palabra clave combustible': 'DIESEL',
+    'Minutos para agrupar tickets': 60,
+    'Minutos máximos entre registros GPS': 15,
+    'Minutos máximos sin posición GPS en carga': 70,
+    'Velocidad máxima para considerar detenido': 5,
+    'Días de tolerancia Form vs YPF': 1,
+    'Tolerancia diferencia de litros (%)': 0.02,
+    'Km máximos entre cargas': 5000,
+    'Tolerancia km control satelital': 1,
+    'Consumo mínimo razonable (L/100km)': 20,
+    'Consumo máximo razonable (L/100km)': 60,
+    'Horas de hueco de señal para alertar': 1,
+    'Odómetro mínimo válido': 50000,
+    'Consumo verde hasta': 36,
+    'Consumo amarillo hasta': 38,
+    'Carga parcial: % minimo de lo esperado': 0.75,
+    'Consumo de referencia (L/100km)': 37,
+    'Provincia precio base': 'CORDOBA',
+    'Producto precio base': 'D.DIESEL 500',
+    'Km diarios para alertar camión en taller o parado': 20,
+    'Días máximos de demora del Form (litros iguales)': 10,
+    'Combustible autorizado': 'D.DIESEL 500'
+  };
+  const DESCRIPCION_PARAMETROS = {
+    'Velocidad normal máxima': 'Hasta esta velocidad (km/h) el tramo es Normal.',
+    'Velocidad exceso tipo 1 máxima': 'Por encima de la normal y hasta este valor es Exceso 1; por encima, Exceso 2.',
+    'Palabra clave combustible': 'Productos YPF que contienen esta palabra se consideran combustible.',
+    'Minutos para agrupar tickets': 'Tickets del mismo camión dentro de estos minutos forman una sola carga (ej. dos tanques).',
+    'Minutos máximos entre registros GPS': 'Tope por intervalo para contar horas de movimiento y ralentí. Evita contar huecos sin señal.',
+    'Minutos máximos sin posición GPS en carga': 'Si la última posición GPS es más vieja que esto al momento de la carga, se alerta.',
+    'Velocidad máxima para considerar detenido': 'Si el camión va más rápido que esto al momento de la carga, se alerta EN MOVIMIENTO.',
+    'Días de tolerancia Form vs YPF': 'Diferencia de días admitida entre la fecha del Form y la carga YPF.',
+    'Tolerancia diferencia de litros (%)': 'Diferencia de litros Form vs YPF admitida, como fracción de los litros YPF (0,02 = 2%).',
+    'Km máximos entre cargas': 'Salto de km en el Form por encima del cual se considera fuera de secuencia.',
+    'Tolerancia km control satelital': 'Diferencia admitida entre km calculados y la distancia informada por el proveedor.',
+    'Consumo mínimo razonable (L/100km)': 'Por debajo se alerta consumo fuera de rango.',
+    'Consumo máximo razonable (L/100km)': 'Por encima se alerta consumo fuera de rango.',
+    'Horas de hueco de señal para alertar': 'Huecos del satelital con motor encendido más largos que esto se alertan.',
+    'Odómetro mínimo válido': 'Odómetros cargados en el surtidor por debajo de este valor se alertan como inválidos.',
+    'Consumo verde hasta': 'Semáforo de consumo: verde hasta este valor (L/100 km).',
+    'Consumo amarillo hasta': 'Semáforo de consumo: amarillo hasta este valor; por encima, rojo.',
+    'Carga parcial: % minimo de lo esperado': 'Una carga es parcial si cubre menos de esta fracción de lo esperado para los km recorridos (0,75 = 75%).',
+    'Consumo de referencia (L/100km)': 'Consumo usado para calcular lo esperado al detectar cargas parciales.',
+    'Provincia precio base': 'Provincia del precio base para comparar el costo por km.',
+    'Producto precio base': 'Producto del precio base para comparar el costo por km.',
+    'Combustible autorizado': 'Producto que deben cargar los camiones. Cualquier otro combustible (ej. INFINIA DIESEL) genera una alerta con el sobrecosto.',
+    'Días máximos de demora del Form (litros iguales)': 'Si el chofer completa el Form días después de cargar, se acepta el cruce hasta esta cantidad de días, siempre que los litros coincidan.',
+    'Km diarios para alertar camión en taller o parado': 'Si un camión asignado a TALLER o PARADO hace más km que esto en un día, se alerta (revisar ASIGNACIONES).'
+  };
+  const TIPOS_ALERTA = [
+    ['Camion en taller o parado con movimiento', 'En ASIGNACIONES el camión figura en TALLER o PARADO pero el GPS lo muestra andando o tiene cargas. Falta actualizar la asignación (ej. salió del taller antes).', 'Alta'],
+    ['Chofer en dos camiones el mismo dia', 'Según ASIGNACIONES un chofer tiene km en dos camiones el mismo día durante 2 días o más. Una de las asignaciones está mal (un cambio de camión dura un día).', 'Alta'],
+    ['Asignaciones superpuestas en el mismo camion', 'Dos filas de ASIGNACIONES del mismo camión se pisan en fechas. Gana la primera fila y la otra se ignora.', 'Alta'],
+    ['Km sin chofer asignado', 'El camión hizo km en días que no tienen chofer en ASIGNACIONES. Esos km y excesos no se atribuyen a nadie.', 'Media'],
+    ['Chofer del Form distinto al asignado', 'El chofer que completó el Form de una carga no es el que figura en ASIGNACIONES para ese camión y fecha.', 'Media'],
+    ['Camion en movimiento al momento de la carga', 'YPF registró una carga pero el GPS indica que el camión circulaba. Posible uso de la tarjeta en otro vehículo.', 'Alta'],
+    ['Combustible distinto al autorizado', 'Se cargó un combustible distinto al autorizado (por defecto D.DIESEL 500), por ejemplo INFINIA DIESEL. Informa el sobrecosto contra el precio del autorizado en la zona.', 'Media'],
+    ['Litros cargados superan la capacidad de los tanques', 'Se cargaron más litros de los que entran en el camión (capacidad en FLOTA). Posible carga en bidones u otro vehículo.', 'Alta'],
+    ['Litros del Form distintos a YPF', 'Los litros declarados por el chofer difieren más de la tolerancia de lo registrado por YPF.', 'Alta'],
+    ['Falta el archivo satelital del mes', 'Hay cargas del camión en el mes pero no está su archivo satelital.', 'Alta'],
+    ['Km del satelital no cierran', 'Los km calculados no coinciden con el total del proveedor. Archivo incompleto o mal descargado.', 'Alta'],
+    ['Carga YPF sin respuesta en el Form', 'Hay una carga en YPF para la que el chofer no completó el Form.', 'Media'],
+    ['Producto no combustible con tarjeta del camion', 'Se usó la tarjeta del camión para algo que no es gasoil (lubricantes, etc.).', 'Media'],
+    ['Respuesta del Form sin carga en YPF', 'El chofer declaró una carga que no aparece en YPF (otra estación, error de fecha o patente).', 'Media'],
+    ['Equipo satelital sin reportar con motor encendido', 'El equipo satelital dejó de reportar más de lo permitido con el motor encendido.', 'Media'],
+    ['Sin posicion GPS cercana a la carga', 'No hay posición GPS en los minutos previos a la carga; no se puede confirmar dónde estaba el camión.', 'Media'],
+    ['Sin datos satelitales para la carga', 'No hay archivo satelital que cubra la fecha de la carga.', 'Media'],
+    ['Consumo fuera de rango', 'Un tramo entre dos llenados dio un consumo fuera del rango razonable.', 'Media'],
+    ['Carga sin chofer asignado', 'No se pudo determinar quién manejaba el camión en esa fecha (completar ASIGNACIONES).', 'Media'],
+    ['Patente del Form no reconocida', 'El chofer escribió en el Form una patente que no está en FLOTA ni en ALIAS.', 'Media'],
+    ['Litros ilegibles en el Form', 'Los litros escritos en el Form no se pueden interpretar.', 'Baja'],
+    ['Km del Form ilegibles o fuera de secuencia', 'El odómetro del Form no se entiende, es menor al anterior o salta demasiado.', 'Baja'],
+    ['Odometro invalido cargado en el surtidor', 'En la estación se cargó un odómetro imposible (ej. 1234).', 'Baja']
+  ];
+
+  function configDefecto() {
+    return {
+      parametros: Object.assign({}, PARAMETROS_DEFECTO),
+      flota: [
+        { Dominio: 'OUJ944', Marca: 'FORD', Modelo: '1722', Anio: 2015, Capacidad: 550 },
+        { Dominio: 'AB403IY', Marca: 'FORD', Modelo: '1933-37 CD MT', Anio: 2017, Capacidad: 550 },
+        { Dominio: 'AD145ZE', Marca: 'VOLVO', Modelo: 'FM 380 4x2 T', Anio: 2018, Capacidad: 860 },
+        { Dominio: 'AE221VA', Marca: 'VOLVO', Modelo: 'FM 330 6x2 T', Anio: 2020, Capacidad: 730 },
+        { Dominio: 'AB080SH', Marca: 'VOLVO', Modelo: 'VM 330 4x2 T', Anio: 2020, Capacidad: 620 }
+      ],
+      asignaciones: [
+        { Dominio: 'AD145ZE', Chofer: 'CARABAJAL', Desde: '2025-01-01', Hasta: null },
+        { Dominio: 'AE221VA', Chofer: 'MARIN', Desde: '2025-01-01', Hasta: null },
+        { Dominio: 'OUJ944', Chofer: 'CARABAJAL', Desde: '2025-01-01', Hasta: '2026-10-25' },
+        { Dominio: 'OUJ944', Chofer: 'OCAÑA', Desde: '2026-10-26', Hasta: '2026-11-24' },
+        { Dominio: 'OUJ944', Chofer: 'PARADO', Desde: '2026-11-25', Hasta: null },
+        { Dominio: 'AB080SH', Chofer: 'OCAÑA', Desde: '2025-01-01', Hasta: '2026-10-25' },
+        { Dominio: 'AB080SH', Chofer: 'LORENZINI', Desde: '2026-10-26', Hasta: '2026-11-07' },
+        { Dominio: 'AB080SH', Chofer: 'TALLER', Desde: '2026-11-10', Hasta: '2026-11-23' },
+        { Dominio: 'AB080SH', Chofer: 'OCAÑA', Desde: '2026-11-24', Hasta: null },
+        { Dominio: 'AB403IY', Chofer: 'LORENZINI', Desde: '2025-01-01', Hasta: '2026-10-25' },
+        { Dominio: 'AB403IY', Chofer: 'TALLER', Desde: '2026-10-26', Hasta: '2026-11-06' },
+        { Dominio: 'AB403IY', Chofer: 'LORENZINI', Desde: '2026-11-07', Hasta: null }
+      ],
+      alias: [
+        { Alias: 'OUJ945', Dominio: 'OUJ944', Comentario: 'Error de tipeo en el Form' },
+        { Alias: 'ABO805H', Dominio: 'AB080SH', Comentario: 'Escrito así en el resumen anterior' }
+      ],
+      configAlertas: TIPOS_ALERTA.map((t, i) => ({
+        Tipo: t[0], Descripcion: t[1], Prioridad: t[2],
+        Mostrar: ['Combustible distinto al autorizado', 'Camion en taller o parado con movimiento', 'Chofer en dos camiones el mismo dia', 'Asignaciones superpuestas en el mismo camion', 'Km sin chofer asignado', 'Litros del Form distintos a YPF', 'Falta el archivo satelital del mes', 'Producto no combustible con tarjeta del camion', 'Respuesta del Form sin carga en YPF', 'Camion en movimiento al momento de la carga', 'Km del satelital no cierran'].includes(t[0]) ? 'SI' : 'NO',
+        Orden: i + 1
+      })),
+      observaciones: [
+        { Mes: '2026-11', Dominio: 'AE221VA', Observacion: 'Camión frenado en planta del 21/11 al 30/11; por eso menos viajes en el mes.' },
+        { Mes: '2026-11', Dominio: 'OUJ944', Observacion: 'Desde el 25/11 quedó parado en el predio de El Tío (Ocaña pasó al AB080SH).' }
+      ],
+      cargasManuales: [
+        { Fecha: '2026-11-16 14:53', Dominio: 'AE221VA', Litros: 250.67, PrecioYER: 2430.4, PrecioPVP: 2480, Establecimiento: '31095 - LUBRE SRL', Localidad: 'FAMAILLA', Provincia: 'TUCUMAN', Producto: 'D.DIESEL 500', Odometro: 689692, Comprobante: 'Ticket manual (corte de luz) - pendiente de facturar por YPF' }
+      ]
+    };
+  }
+
+  function P(cfg, nombre) {
+    const v = cfg.parametros ? cfg.parametros[nombre] : undefined;
+    if (v === undefined || v === null || v === '') return PARAMETROS_DEFECTO[nombre];
+    if (typeof PARAMETROS_DEFECTO[nombre] === 'number') { const n = toNumber(typeof v === 'string' ? v.replace(',', '.') : v); return n == null ? PARAMETROS_DEFECTO[nombre] : n; }
+    return v;
+  }
+
+  // ---------------------------------------------------------------- lectura de archivos
+  // Recibe un workbook ya leído con SheetJS (XLSX.read) y la librería XLSX.
+  function hojaComoFilas(XLSX, ws) {
+    return XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null, blankrows: true });
+  }
+
+  // Detecta qué es cada archivo mirando su contenido
+  function detectarTipo(XLSX, wb) {
+    const nombres = wb.SheetNames.map((n) => n.toUpperCase());
+    if (nombres.includes('PARAMETROS') && nombres.includes('FLOTA')) return 'config';
+    if (nombres.some((n) => n.trim().startsWith('DATOS DE B'))) return 'satelital';
+    const f = hojaComoFilas(XLSX, wb.Sheets[wb.SheetNames[0]]);
+    const enc = (f[0] || []).map(up);
+    if (enc.includes('LITROS UNIDADES') && enc.includes('IDENTIFICACION TARJETA')) return 'ypf';
+    if (enc[0] === 'MARCA TEMPORAL' && enc.some((e) => e.startsWith('LITROS'))) return 'form';
+    for (const n of wb.SheetNames) {
+      const rows = hojaComoFilas(XLSX, wb.Sheets[n]).slice(0, 10);
+      if (rows.some((r) => r && r.some((v) => v != null && String(v).toUpperCase().includes('VELOCIDAD')))) return 'satelital';
+    }
+    return 'desconocido';
+  }
+
+  // Satelital (misma lógica que Fx[LeerSatelital])
+  function leerSatelital(XLSX, wb, nombre) {
+    const esBusqueda = (n) => n.trim().toUpperCase().startsWith('DATOS DE B');
+    const contiene = (v, clave) => v != null && String(v).toUpperCase().includes(clave);
+    const filaCon = (f, clave) => (f || []).some((v) => contiene(v, clave));
+    const hojaBusq = wb.SheetNames.find(esBusqueda);
+    const filasB = hojaBusq ? hojaComoFilas(XLSX, wb.Sheets[hojaBusq]) : [];
+    const valorDe = (etq) => {
+      for (const f of filasB) { if (!f) continue; for (let i = 0; i + 1 < f.length; i++) if (contiene(f[i], etq)) return f[i + 1]; }
+      return null;
+    };
+    const dominio = normDominio(valorDe('DOMINIO'));
+    const distRaw = valorDe('DISTANCIA RECORRIDA');
+    let distProv = null;
+    if (distRaw != null) distProv = isNum(distRaw) ? distRaw : toNumber(String(distRaw).toUpperCase().replace(/[KM]/g, '').trim());
+    let datos = null;
+    for (const n of wb.SheetNames) {
+      if (esBusqueda(n)) continue;
+      const rows = hojaComoFilas(XLSX, wb.Sheets[n]);
+      if (rows.slice(0, 10).some((f) => filaCon(f, 'VELOCIDAD'))) { datos = rows; break; }
+    }
+    if (!datos) throw new Error('Archivo satelital ' + nombre + ': no se encontró una hoja con la columna Velocidad. Hojas: ' + wb.SheetNames.join(' | '));
+    const idxEnc = datos.slice(0, 10).findIndex((f) => filaCon(f, 'VELOCIDAD'));
+    const enc = (datos[idxEnc] || []).map((c) => (c == null ? '' : String(c)));
+    const buscar = (clave) => enc.findIndex((c) => c.toUpperCase().includes(clave));
+    const cF = buscar('FECHA'), cV = buscar('VELOCIDAD'), cLa = buscar('LATITUD'), cLo = buscar('LONGITUD'), cD = buscar('DISTANCIA'), cE = buscar('ESTADO');
+    const faltan = [['Fecha', cF], ['Velocidad', cV], ['Latitud', cLa], ['Longitud', cLo], ['Distancia', cD], ['Estado', cE]].filter((x) => x[1] < 0).map((x) => x[0]);
+    if (faltan.length) throw new Error('Archivo satelital ' + nombre + ': faltan columnas ' + faltan.join(', ') + '. Columnas encontradas: ' + enc.join(' | '));
+    if (!dominio) throw new Error('Archivo satelital ' + nombre + ': no se encontró el Dominio en la hoja "Datos de Busqueda".');
+    const pts = [];
+    for (let i = idxEnc + 1; i < datos.length; i++) {
+      const r = datos[i]; if (!r) continue;
+      const fh = parseFechaSat(r[cF]);
+      const dist = toNumber(r[cD]);
+      if (fh == null || dist == null) continue;
+      pts.push({ idx: pts.length, t: fh, vel: toNumber(r[cV]), lat: toNumber(r[cLa]), lon: toNumber(r[cLo]), dist: dist, estado: r[cE] == null ? null : String(r[cE]).trim().toUpperCase() });
+    }
+    pts.sort((a, b) => a.t - b.t || a.dist - b.dist || a.idx - b.idx);
+    const n = pts.length;
+    const T = new Float64Array(n), V = new Float64Array(n), LA = new Float64Array(n), LO = new Float64Array(n), KM = new Float64Array(n), MIN = new Float64Array(n), DA = new Float64Array(n);
+    const EST = new Array(n);
+    const d0 = n ? pts[0].dist : 0;
+    for (let i = 0; i < n; i++) {
+      const p = pts[i];
+      T[i] = p.t; V[i] = p.vel == null ? NaN : p.vel; LA[i] = p.lat == null ? NaN : p.lat; LO[i] = p.lon == null ? NaN : p.lon;
+      KM[i] = i + 1 < n ? round(pts[i + 1].dist - p.dist, 3) : 0;
+      MIN[i] = i + 1 < n ? (pts[i + 1].t - p.t) / 60000 : 0;
+      DA[i] = p.dist - d0;
+      EST[i] = p.estado;
+    }
+    return { archivo: nombre, dominio, distProv, n, T, V, LA, LO, KM, MIN, DA, EST };
+  }
+
+  // YPF: devuelve las filas como objetos con los encabezados del reporte
+  function leerYPF(XLSX, wb, nombre) {
+    const filas = hojaComoFilas(XLSX, wb.Sheets[wb.SheetNames[0]]);
+    const enc = (filas[0] || []).map((c) => (c == null ? '' : String(c).trim().toUpperCase()));
+    const req = ['FECHA', 'ESTABLECIMIENTO', 'LOCALIDAD', 'PROVINCIA', 'CONDUCTOR', 'IDENTIFICACION TARJETA', 'ODOMETRO', 'PRODUCTO', 'LITROS UNIDADES', 'PRECIO PVP ESTABLECIMIENTO', 'IMP TOT PVP ESTABLECIMIENTO', 'PRECIO YER', 'IMP TOT YER', 'REMITO', 'FACTURA'];
+    const faltan = req.filter((c) => !enc.includes(c));
+    if (faltan.length) throw new Error('Reporte YPF ' + nombre + ': faltan las columnas ' + faltan.join(', ') + '. ¿Es el reporte original de YPF en Ruta (no el convertido)?');
+    const ix = {}; req.forEach((c) => { ix[c] = enc.indexOf(c); });
+    const out = [];
+    for (let i = 1; i < filas.length; i++) {
+      const r = filas[i]; if (!r || r.every((v) => v == null || v === '')) continue;
+      const o = {}; req.forEach((c) => { o[c] = r[ix[c]]; });
+      o.__archivo = nombre;
+      out.push(o);
+    }
+    return out;
+  }
+
+  // Form: filas crudas + encabezados (las columnas se toman por posición)
+  function leerForm(XLSX, wb, nombre) {
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    const filas = hojaComoFilas(XLSX, ws);
+    // Hipervínculos (el Form nuevo trae "Ver ticket" con el link a la foto)
+    const links = {};
+    for (const addr of Object.keys(ws)) {
+      if (addr[0] === '!' || !ws[addr] || !ws[addr].l || !ws[addr].l.Target) continue;
+      const c = XLSX.utils.decode_cell(addr);
+      links[(c.r - 1) + ',' + c.c] = ws[addr].l.Target;
+    }
+    return { archivo: nombre, encabezados: (filas[0] || []).map((c) => (c == null ? '' : String(c))), filas: filas.slice(1), links };
+  }
+
+  // Lee la configuración desde el Excel actual (hojas PARAMETROS, FLOTA, ASIGNACIONES, ALIAS, CONFIG_ALERTAS, OBSERVACIONES)
+  function leerConfigExcel(XLSX, wb) {
+    const cfg = configDefecto();
+    const tabla = (hoja, primera) => {
+      const nombre = wb.SheetNames.find((n) => n.toUpperCase() === hoja);
+      if (!nombre) return null;
+      const f = hojaComoFilas(XLSX, wb.Sheets[nombre]);
+      const i = f.findIndex((r) => r && up(r[0]) === primera.toUpperCase());
+      if (i < 0) return null;
+      const enc = f[i].map((c) => (c == null ? '' : String(c).trim()));
+      const out = [];
+      for (let k = i + 1; k < f.length; k++) {
+        const r = f[k]; if (!r || r.every((v) => v == null || v === '')) continue;
+        const o = {}; enc.forEach((c, j) => { if (c) o[c] = r[j]; }); out.push(o);
+      }
+      return out;
+    };
+    const par = tabla('PARAMETROS', 'Parametro');
+    if (par) par.forEach((r) => { if (r.Parametro && r.Parametro !== 'Carpeta inputs') cfg.parametros[String(r.Parametro).trim()] = r.Valor; });
+    const fl = tabla('FLOTA', 'Dominio');
+    if (fl) cfg.flota = fl.filter((r) => normDominio(r.Dominio)).map((r) => {
+      const prev = configDefecto().flota.find((x) => x.Dominio === normDominio(r.Dominio)) || {};
+      return { Dominio: normDominio(r.Dominio), Marca: r.Marca || prev.Marca || null, Modelo: r.Modelo || prev.Modelo || null, Anio: r['Año'] || prev.Anio || null, Capacidad: toNumber(r['Capacidad total tanques L']) || prev.Capacidad || null };
+    });
+    const as = tabla('ASIGNACIONES', 'Dominio');
+    if (as) {
+      const lista = as.filter((r) => normDominio(r.Dominio) && r.Chofer).map((r) => ({ Dominio: normDominio(r.Dominio), Chofer: String(r.Chofer).trim().toUpperCase(), Desde: parseFechaSolo(r.Desde), Hasta: parseFechaSolo(r.Hasta) }));
+      if (lista.length) cfg.asignaciones = lista;
+    }
+    const al = tabla('ALIAS', 'Alias');
+    if (al) cfg.alias = al.filter((r) => r.Alias && r.Dominio).map((r) => ({ Alias: String(r.Alias), Dominio: String(r.Dominio), Comentario: r.Comentario || '' }));
+    const ca = tabla('CONFIG_ALERTAS', 'Tipo de alerta');
+    if (ca) {
+      const base = configDefecto().configAlertas;
+      cfg.configAlertas = base.map((b) => {
+        const r = ca.find((x) => String(x['Tipo de alerta']).trim() === b.Tipo);
+        return r ? { Tipo: b.Tipo, Descripcion: r['Qué detecta'] || b.Descripcion, Prioridad: r.Prioridad || b.Prioridad, Mostrar: up(r['Mostrar en tablero']) || 'SI', Orden: toNumber(r.Orden) || b.Orden } : b;
+      });
+    }
+    const ob = tabla('OBSERVACIONES', 'Mes');
+    if (ob) cfg.observaciones = ob.filter((r) => r.Mes && r.Observacion).map((r) => ({ Mes: String(r.Mes).trim(), Dominio: String(r.Dominio || 'GENERAL').trim().toUpperCase(), Observacion: String(r.Observacion) }));
+    return cfg;
+  }
+
+  // ---------------------------------------------------------------- validación de ASIGNACIONES
+  const ESPECIALES = ['TALLER', 'PARADO', 'SIN ASIGNAR'];
+  const esEspecial = (ch) => ch == null || ESPECIALES.some((e) => String(ch).toUpperCase().includes(e));
+  const sinAcentos = (t) => String(t == null ? '' : t).toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z ]/g, ' ').replace(/\s+/g, ' ').trim();
+  const diasEntre = (a, b) => Math.round((keyToDT(b) - keyToDT(a)) / DIA) + 1;
+  // Devuelve una lista de problemas de la tabla (se muestra en Configuración y genera alertas)
+  function validarAsignaciones(cfg) {
+    const out = [];
+    const flota = (cfg.flota || []).map((f) => normDominio(f.Dominio)).filter(Boolean);
+    const filas = (cfg.asignaciones || []).map((a, i) => ({ i: i + 1, Dominio: normDominio(a.Dominio), Chofer: a.Chofer ? String(a.Chofer).trim().toUpperCase() : null, Desde: a.Desde || null, Hasta: a.Hasta || null }));
+    const fin = (a) => a.Hasta || '9999-12-31';
+    for (const a of filas) {
+      if (!a.Dominio || !a.Chofer) out.push({ tipo: 'Fila incompleta', texto: 'Fila ' + a.i + ': falta el dominio o el chofer.' });
+      else if (!a.Desde) out.push({ tipo: 'Fila incompleta', texto: 'Fila ' + a.i + ' (' + a.Dominio + ' · ' + a.Chofer + '): falta la fecha Desde; la fila se ignora.' });
+      else if (a.Hasta && a.Hasta < a.Desde) out.push({ tipo: 'Fechas invertidas', texto: 'Fila ' + a.i + ' (' + a.Dominio + ' · ' + a.Chofer + '): Hasta es anterior a Desde.' });
+      if (a.Dominio && flota.length && !flota.includes(a.Dominio)) out.push({ tipo: 'Camión desconocido', texto: 'Fila ' + a.i + ': el dominio ' + a.Dominio + ' no está en FLOTA.' });
+    }
+    const ok = filas.filter((a) => a.Dominio && a.Chofer && a.Desde && !(a.Hasta && a.Hasta < a.Desde));
+    for (let x = 0; x < ok.length; x++) for (let y = x + 1; y < ok.length; y++) {
+      const a = ok[x], b = ok[y];
+      const ini = a.Desde > b.Desde ? a.Desde : b.Desde, f = fin(a) < fin(b) ? fin(a) : fin(b);
+      if (ini > f) continue;
+      const rango = ddmmyyyy(ini) + (f === '9999-12-31' ? ' en adelante' : ' al ' + ddmmyyyy(f));
+      if (a.Dominio === b.Dominio) out.push({ tipo: 'Asignaciones superpuestas en el mismo camion', dominio: a.Dominio, chofer: a.Chofer + ' / ' + b.Chofer, desde: ini, hasta: f,
+        texto: a.Dominio + ': las filas ' + a.i + ' (' + a.Chofer + ') y ' + b.i + ' (' + b.Chofer + ') se pisan del ' + rango + '. Gana la fila ' + a.i + ' (' + a.Chofer + ').' });
+      else if (a.Chofer === b.Chofer && !esEspecial(a.Chofer) && (f === '9999-12-31' || diasEntre(ini, f) >= 2)) out.push({ tipo: 'Chofer asignado a dos camiones', dominio: a.Dominio + ' / ' + b.Dominio, chofer: a.Chofer, desde: ini, hasta: f,
+        texto: a.Chofer + ' figura en ' + a.Dominio + ' y en ' + b.Dominio + ' al mismo tiempo, del ' + rango + '. Un chofer no puede manejar dos camiones a la vez (un cambio de camión dura un día).' });
+    }
+    for (const d of flota) {
+      const l = ok.filter((a) => a.Dominio === d);
+      if (!l.length) out.push({ tipo: 'Sin asignación', texto: d + ' no tiene ninguna fila en ASIGNACIONES.' });
+      else if (!l.some((a) => !a.Hasta)) { const ult = l.map(fin).sort().pop(); out.push({ tipo: 'Sin asignación vigente', texto: d + ': todas las filas tienen fecha Hasta (la última termina el ' + ddmmyyyy(ult) + '). Desde el día siguiente los km quedan SIN ASIGNAR. Dejá vacía la fecha Hasta de la asignación actual.' }); }
+    }
+    return out;
+  }
+
+  // ---------------------------------------------------------------- proceso principal
+  function procesar(entradas, cfg, avisar) {
+    const log = avisar || function () {};
+    const errores = [];
+    const p85 = P(cfg, 'Velocidad normal máxima');
+    const p90 = P(cfg, 'Velocidad exceso tipo 1 máxima');
+    const clave = String(P(cfg, 'Palabra clave combustible')).toUpperCase();
+    const minAgr = P(cfg, 'Minutos para agrupar tickets');
+    const tope = P(cfg, 'Minutos máximos entre registros GPS');
+    const tolMin = P(cfg, 'Minutos máximos sin posición GPS en carga');
+    const velMax = P(cfg, 'Velocidad máxima para considerar detenido');
+    const diasTol = P(cfg, 'Días de tolerancia Form vs YPF');
+    const demoraForm = P(cfg, 'Días máximos de demora del Form (litros iguales)');
+    let tolPct = P(cfg, 'Tolerancia diferencia de litros (%)'); if (tolPct > 1) tolPct = tolPct / 100;
+    const salto = P(cfg, 'Km máximos entre cargas');
+    const tolSat = P(cfg, 'Tolerancia km control satelital');
+    const cMin = P(cfg, 'Consumo mínimo razonable (L/100km)');
+    const cMax = P(cfg, 'Consumo máximo razonable (L/100km)');
+    const horasHueco = P(cfg, 'Horas de hueco de señal para alertar');
+    const odoMin = P(cfg, 'Odómetro mínimo válido');
+    let pctParcial = P(cfg, 'Carga parcial: % minimo de lo esperado'); if (pctParcial > 1) pctParcial = pctParcial / 100;
+    const consRef = P(cfg, 'Consumo de referencia (L/100km)');
+
+    // --- Flota, alias, asignaciones
+    const flota = (cfg.flota || []).map((f) => Object.assign({}, f, { Dominio: normDominio(f.Dominio) })).filter((f) => f.Dominio);
+    const flotaMap = new Map(flota.map((f) => [f.Dominio, f]));
+    const aliasMap = new Map((cfg.alias || []).map((a) => [normDominio(a.Alias), normDominio(a.Dominio)]).filter((x) => x[0] && x[1]));
+    const asig = (cfg.asignaciones || []).map((a) => ({ Dominio: normDominio(a.Dominio), Chofer: a.Chofer ? String(a.Chofer).trim().toUpperCase() : null, Desde: a.Desde || null, Hasta: a.Hasta || null })).filter((a) => a.Dominio && a.Chofer);
+    const asigPorDom = groupBy(asig, (a) => a.Dominio);
+    const chofer = (dom, fechaKey) => {
+      if (!fechaKey) return 'SIN ASIGNAR';
+      const l = asigPorDom.get(dom) || [];
+      for (const a of l) if (a.Desde && a.Desde <= fechaKey && (!a.Hasta || a.Hasta >= fechaKey)) return a.Chofer;
+      return 'SIN ASIGNAR';
+    };
+
+    // ============ YPF_Tickets
+    log('Procesando tickets de YPF...');
+    let crudos = [];
+    for (const f of entradas.ypf || []) crudos = crudos.concat(f.filas);
+    (cfg.cargasManuales || []).forEach((m, i) => {
+      if (!m || !m.Dominio || !m.Fecha || m.Litros == null) return;
+      const litros = toNumber(m.Litros), pY = toNumber(m.PrecioYER), pP = toNumber(m.PrecioPVP);
+      crudos.push({
+        FECHA: String(m.Fecha).replace('T', ' ').replace(/^(\d{4})-(\d{2})-(\d{2})/, '$3/$2/$1'), ESTABLECIMIENTO: m.Establecimiento || 'CARGA MANUAL', LOCALIDAD: m.Localidad || null,
+        PROVINCIA: m.Provincia || null, CONDUCTOR: 'CARGA MANUAL', 'IDENTIFICACION TARJETA': m.Dominio, ODOMETRO: m.Odometro,
+        PRODUCTO: m.Producto || 'D.DIESEL 500', 'LITROS UNIDADES': litros, 'PRECIO PVP ESTABLECIMIENTO': pP == null ? pY : pP,
+        'IMP TOT PVP ESTABLECIMIENTO': (pP == null ? pY : pP) == null ? null : round(litros * (pP == null ? pY : pP), 2),
+        'PRECIO YER': pY, 'IMP TOT YER': toNumber(m.ImporteYER) != null ? toNumber(m.ImporteYER) : (pY == null ? null : round(litros * pY, 3)),
+        REMITO: 'MANUAL-' + (i + 1), FACTURA: m.Comprobante || 'Carga manual', __archivo: 'Cargas manuales', __manual: true, __adjunto: m.Adjunto || null
+      });
+    });
+    const vistos = new Set();
+    let tickets = [];
+    for (const r of crudos) {
+      const fh = parseFechaYPF(r.FECHA);
+      const dom = normDominio(r['IDENTIFICACION TARJETA']);
+      if (!dom || !flotaMap.has(dom)) continue;
+      const litros = toNumber(r['LITROS UNIDADES']);
+      const prod = r.PRODUCTO == null ? '' : String(r.PRODUCTO);
+      const k = [txt(r.REMITO), fh, prod, litros].join('|');
+      if (vistos.has(k)) continue; vistos.add(k);
+      if (fh == null) { errores.push('Ticket YPF con fecha ilegible en ' + r.__archivo + ': ' + r.FECHA); continue; }
+      const fecha = dateKey(fh);
+      tickets.push({
+        Mes: fecha.slice(0, 7), Quincena: +fecha.slice(8, 10) <= 15 ? '1ra quincena' : '2da quincena', Fecha: fecha, FechaHora: fh, Dominio: dom,
+        Chofer: chofer(dom, fecha), 'Conductor YPF': txt(r.CONDUCTOR), Establecimiento: txt(r.ESTABLECIMIENTO), Localidad: txt(r.LOCALIDAD),
+        Provincia: normProvincia(r.PROVINCIA), Producto: prod, EsCombustible: prod.toUpperCase().includes(clave), Litros: litros,
+        'Precio PVP': toNumber(r['PRECIO PVP ESTABLECIMIENTO']), 'Importe PVP': toNumber(r['IMP TOT PVP ESTABLECIMIENTO']),
+        'Precio YER': toNumber(r['PRECIO YER']), 'Importe YER': toNumber(r['IMP TOT YER']), Odometro: toNumber(r.ODOMETRO),
+        Remito: txt(r.REMITO), Factura: txt(r.FACTURA), Manual: !!r.__manual, Adjunto: r.__adjunto || null
+      });
+    }
+    tickets = sortBy(tickets, (t) => t.FechaHora);
+    const mesesYPF = new Set(tickets.map((t) => t.Mes));
+
+    // ============ YPF_Cargas (tickets del mismo camión con pocos minutos de diferencia = una carga)
+    const tc = sortBy(tickets.filter((t) => t.EsCombustible), (t) => t.Dominio, (t) => t.FechaHora);
+    const eventos = [];
+    tc.forEach((t, i) => {
+      const prev = i > 0 ? tc[i - 1] : null;
+      const nuevo = !prev || prev.Dominio !== t.Dominio || (t.FechaHora - prev.FechaHora) / 60000 > minAgr;
+      if (nuevo) eventos.push({ EventoID: i + 1, Dominio: t.Dominio, tk: [] });
+      eventos[eventos.length - 1].tk.push(t);
+    });
+    const ev = eventos.map((e) => {
+      const tk = e.tk;
+      return {
+        EventoID: e.EventoID, Dominio: e.Dominio, Inicio: Math.min(...tk.map((x) => x.FechaHora)), Tickets: tk.length,
+        Litros: sum(tk.map((x) => x.Litros)), 'Importe YER': sum(tk.map((x) => x['Importe YER'])), 'Importe PVP': sum(tk.map((x) => x['Importe PVP'])),
+        Productos: [...new Set(tk.map((x) => x.Producto))].join(' + '), Establecimiento: tk[0].Establecimiento, Localidad: tk[0].Localidad,
+        Provincia: tk[0].Provincia, 'Odometro YPF': tk.some((x) => x.Odometro != null) ? Math.max(...tk.filter((x) => x.Odometro != null).map((x) => x.Odometro)) : null,
+        Chofer: tk[0].Chofer, Mes: tk[0].Mes, Manual: tk.some((x) => x.Manual), Adjunto: (tk.find((x) => x.Adjunto) || {}).Adjunto || null
+      };
+    });
+
+    // ============ SAT_Base / SAT_Control / SAT_Puntos
+    log('Procesando satelital...');
+    let sat = (entradas.sat || []).filter((s) => s && s.n > 0).map((s) => ({
+      Archivo: s.archivo, Dominio: s.dominio, DistanciaProveedor: s.distProv, info: s,
+      Inicio: s.T[0], Fin: s.T[s.n - 1], KmCalculado: sum(Array.from(s.KM)), Mes: monthKey(s.T[0])
+    }));
+    const vistosSat = new Set();
+    sat = sat.filter((s) => { const k = s.Dominio + '|' + s.Inicio; if (vistosSat.has(k)) { errores.push('Archivo satelital repetido (se ignora): ' + s.Archivo); return false; } vistosSat.add(k); return true; });
+    sat = sortBy(sat, (s) => s.Dominio, (s) => s.Inicio);
+    sat.forEach((s) => { s.Offset = sum(sat.filter((x) => x.Dominio === s.Dominio && x.Inicio < s.Inicio).map((x) => x.KmCalculado)); });
+    const satControl = sat.map((s) => {
+      const dif = s.DistanciaProveedor == null ? null : round(s.KmCalculado - s.DistanciaProveedor, 1);
+      return { Archivo: s.Archivo, Dominio: s.Dominio, Mes: s.Mes, Inicio: s.Inicio, Fin: s.Fin, 'Km calculados': s.KmCalculado, 'Km segun proveedor': s.DistanciaProveedor, 'Diferencia km': dif, Control: dif == null ? 'SIN DATO DEL PROVEEDOR' : Math.abs(dif) <= tolSat ? 'OK' : 'NO CIERRA' };
+    });
+    const satMeses = new Set(sat.map((s) => s.Dominio + '|' + s.Mes));
+    // Puntos por camión (columnar), en el orden de SAT_Base
+    const puntos = new Map();
+    for (const s of sat) {
+      let P0 = puntos.get(s.Dominio);
+      if (!P0) { P0 = []; puntos.set(s.Dominio, P0); }
+      P0.push(s);
+    }
+    const tramoDe = (v) => (v <= p85 ? 0 : v <= p90 ? 1 : 2);
+
+    // ============ Diario
+    log('Calculando km diarios y excesos...');
+    const diarioMap = new Map();
+    const huecos = [];
+    for (const [dom, files] of puntos) {
+      for (const s of files) {
+        const I = s.info;
+        for (let i = 0; i < I.n; i++) {
+          const fecha = dateKey(I.T[i]);
+          const k = dom + '|' + fecha;
+          let d = diarioMap.get(k);
+          if (!d) { d = { Mes: fecha.slice(0, 7), Fecha: fecha, Dominio: dom, Km: 0, 'Km normal': 0, 'Km exceso 1': 0, 'Km exceso 2': 0, minMov: 0, minRal: 0, 'Velocidad maxima': null, 'Huecos de senal': 0 }; diarioMap.set(k, d); }
+          const km = I.KM[i], v = I.V[i], est = I.EST[i], mins = I.MIN[i];
+          d.Km += km;
+          const tr = tramoDe(v);
+          if (tr === 0) d['Km normal'] += km; else if (tr === 1) d['Km exceso 1'] += km; else d['Km exceso 2'] += km;
+          if (est === 'DETENIDO EN CONTACTO') d.minRal += Math.min(mins, tope);
+          if (est === 'EN MOVIMIENTO') d.minMov += Math.min(mins, tope);
+          if (!isNaN(v) && (d['Velocidad maxima'] == null || v > d['Velocidad maxima'])) d['Velocidad maxima'] = v;
+          const hueco = mins > tope && est !== 'DETENIDO FUERA DE CONTACTO';
+          if (hueco) {
+            d['Huecos de senal']++;
+            if (mins > horasHueco * 60) huecos.push({ Dominio: dom, FechaHora: I.T[i], Fecha: fecha, MinutosTramo: mins, Estado: est, Lat: I.LA[i], Lon: I.LO[i] });
+          }
+        }
+      }
+    }
+    let diario = [...diarioMap.values()].map((d) => ({
+      Mes: d.Mes, Fecha: d.Fecha, Dominio: d.Dominio, Chofer: chofer(d.Dominio, d.Fecha), Km: d.Km, 'Km normal': d['Km normal'], 'Km exceso 1': d['Km exceso 1'], 'Km exceso 2': d['Km exceso 2'],
+      'Horas movimiento': d.minMov / 60, 'Horas ralenti': d.minRal / 60, 'Velocidad maxima': d['Velocidad maxima'], 'Huecos de senal': d['Huecos de senal']
+    }));
+    diario = sortBy(diario, (d) => d.Fecha, (d) => d.Dominio);
+
+    // ============ Excesos (episodios continuos por encima de la velocidad normal)
+    const excesos = [];
+    for (const [dom, files] of puntos) {
+      let run = null;
+      const cerrar = () => {
+        if (run && run.en) {
+          const fecha = dateKey(run.ini);
+          excesos.push({ Mes: fecha.slice(0, 7), Fecha: fecha, Inicio: run.ini, Fin: run.fin, Dominio: dom, Chofer: chofer(dom, fecha), Tipo: run.vmax > p90 ? 'Exceso 2' : 'Exceso 1', 'Velocidad maxima': run.vmax, 'Km en exceso': round(run.km, 1), Minutos: round(run.min, 1), Ubicacion: linkMapa(run.lat, run.lon) });
+        }
+      };
+      for (const s of files) {
+        const I = s.info;
+        for (let i = 0; i < I.n; i++) {
+          const en = I.V[i] > p85;
+          if (!run || run.en !== en) { cerrar(); run = { en, ini: I.T[i], fin: I.T[i], km: 0, min: 0, vmax: I.V[i], lat: I.LA[i], lon: I.LO[i] }; }
+          run.fin = I.T[i]; run.km += I.KM[i]; run.min += Math.min(I.MIN[i], tope);
+          if (I.V[i] > run.vmax) { run.vmax = I.V[i]; run.lat = I.LA[i]; run.lon = I.LO[i]; }
+        }
+      }
+      cerrar();
+    }
+
+    // ============ Form: se combinan TODOS los archivos de respuestas (Google Form viejo y Form de gestion.lincesa)
+    // Las columnas se buscan por nombre. Si la misma carga aparece en dos archivos (misma fecha y litros), queda una sola.
+    log('Procesando respuestas del Form...');
+    let form = [];
+    const normEnc = (t) => String(t == null ? '' : t).trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const crudosForm = [];
+    const archivosForm = (entradas.form || []).slice().sort((a, b) => (b.lastModified || 0) - (a.lastModified || 0));
+    for (const fForm of archivosForm) {
+      const enc = fForm.encabezados.map(normEnc);
+      const uno = (pred) => enc.findIndex(pred);
+      const todos = (pred) => enc.map((e, i) => (pred(e) ? i : -1)).filter((i) => i >= 0);
+      const cMarca = uno((e) => e.startsWith('MARCA TEMPORAL')), cChofer = uno((e) => e.startsWith('CHOFER')), cPat = uno((e) => e.startsWith('PATENTE') || e.startsWith('DOMINIO'));
+      const cFecha = uno((e) => e === 'FECHA'), cLit = uno((e) => e.startsWith('LITROS')), cLleno = uno((e) => e.includes('SE LLEN')), cBand = uno((e) => e.startsWith('BANDERA'));
+      const cKm = uno((e) => e.includes('KM TACOMETRO')), cKmViejo = uno((e) => e === 'FOTO TACOMETRO CAMION');
+      const cObs = todos((e) => e.startsWith('OBSERVACION') || e.startsWith('MOTIVO') || e.startsWith('SI LA RESPUESTA ANTERIOR ES NO, INDICAR'));
+      const cFoto = todos((e) => e.startsWith('FOTO TICKET'));
+      if (cMarca < 0 || cLit < 0) { errores.push('Form ' + fForm.archivo + ': no tiene las columnas "Marca temporal" y "Litros"; se ignora.'); continue; }
+      const esLink = (v) => v != null && String(v).trim().toLowerCase().startsWith('http');
+      const vacio = (v) => v == null || String(v).trim() === '';
+      const links = fForm.links || {};
+      fForm.filas.forEach((r, ri) => {
+        if (!r || vacio(r[cMarca])) return;
+        const val = (c) => (c < 0 ? null : r[c]);
+        const lnk = (c) => links[ri + ',' + c] || (esLink(r[c]) ? String(r[c]).trim() : null);
+        const kmNuevo = val(cKm), kmViejo = val(cKmViejo);
+        const kmTexto = !vacio(kmNuevo) ? kmNuevo : (vacio(kmViejo) || esLink(kmViejo) ? null : kmViejo);
+        const obs = cObs.map((c) => r[c]).filter((x) => !vacio(x)).map(String);
+        const fotos = cFoto.map((c) => lnk(c) || (vacio(r[c]) ? null : String(r[c]))).filter(Boolean);
+        crudosForm.push({ marca: parseFechaYPF(r[cMarca]), chofer: val(cChofer), patente: val(cPat), fechaCarga: val(cFecha), litrosTexto: val(cLit), lleno: val(cLleno), bandera: val(cBand), kmTexto, obs: obs.length ? obs.join(' / ') : null, fotos: fotos.length ? fotos.join(', ') : null, archivo: fForm.archivo });
+      });
+    }
+    const unicos = new Map();
+    crudosForm.forEach((c, i) => {
+      const patNorm = normDominio(c.patente);
+      c.dominio = aliasMap.get(patNorm) || patNorm;
+      c.litros = numeroForm(c.litrosTexto, true);
+      c.km = numeroForm(c.kmTexto, false);
+      c.fecha = vacio0(c.fechaCarga) ? (c.marca == null ? null : dateKey(c.marca)) : parseFechaSolo(c.fechaCarga);
+      const k = c.litros == null || !c.fecha ? 'U' + i : c.fecha + '|' + c.litros.toFixed(2);
+      const prev = unicos.get(k);
+      if (!prev) { unicos.set(k, c); return; }
+      // misma carga en dos archivos: se completan los datos que falten
+      for (const campo of ['dominio', 'patente', 'km', 'kmTexto', 'lleno', 'chofer', 'fotos', 'obs', 'bandera']) if (prev[campo] == null || prev[campo] === '') prev[campo] = c[campo];
+      prev.duplicada = (prev.duplicada || 0) + 1;
+    });
+    function vacio0(v) { return v == null || String(v).trim() === ''; }
+    // Una carga con dos tickets informada en dos respuestas (mismo camión, mismo km, enviadas con menos de los minutos de agrupación) = una sola
+    const porDomMarca = sortBy([...unicos.values()], (c) => c.dominio, (c) => c.marca);
+    const lista0 = [];
+    for (const c of porDomMarca) {
+      const a = lista0[lista0.length - 1];
+      if (a && a.dominio && a.dominio === c.dominio && a.km != null && a.km === c.km && c.marca - a.marcaUlt <= minAgr * 60000 && a.litros != null && c.litros != null) {
+        a.litros = round(a.litros + c.litros, 2); a.litrosTexto = String(a.litrosTexto) + ' + ' + String(c.litrosTexto); a.marcaUlt = c.marca;
+        a.fotos = [a.fotos, c.fotos].filter(Boolean).join(', ') || null; a.obs = [a.obs, c.obs].filter(Boolean).join(' / ') || null; a.respuestas = (a.respuestas || 1) + 1;
+        continue;
+      }
+      c.marcaUlt = c.marca; lista0.push(c);
+    }
+    const lista = sortBy(lista0, (c) => c.marca);
+    lista.forEach((c, i) => {
+      form.push({
+        FormID: i + 1, Mes: c.fecha ? c.fecha.slice(0, 7) : null, MarcaTemporal: c.marca, Fecha: c.fecha, ChoferForm: txt(c.chofer), PatenteForm: txt(c.patente), Dominio: c.dominio,
+        Litros: c.litros, LitrosTexto: c.litrosTexto, LitrosIlegible: !vacio0(c.litrosTexto) && c.litros == null,
+        TanqueLleno: vacio0(c.lleno) ? null : up(c.lleno).startsWith('S'), Km: c.km, KmTexto: c.kmTexto, KmIlegible: c.kmTexto != null && c.km == null,
+        Bandera: txt(c.bandera), Observacion: txt(c.obs), FotoTicket: txt(c.fotos), Archivo: c.archivo, Respuestas: c.respuestas || 1
+      });
+    });
+    form = sortBy(form, (f) => f.Dominio, (f) => f.MarcaTemporal);
+    form.forEach((f, i) => {
+      const a = i > 0 ? form[i - 1] : null;
+      f.KmFueraDeSecuencia = !!(a && a.Dominio != null && a.Dominio === f.Dominio && a.Km != null && f.Km != null && (f.Km < a.Km || f.Km - a.Km > salto));
+    });
+
+    // ============ Cargas
+    log('Cruzando cargas con Form y GPS...');
+    // 1) Cruce con el Form (cada respuesta se asigna a una sola carga: la más parecida en litros y fecha)
+    const formPorDom = groupBy(form, (f) => f.Dominio);
+    let pares = [];
+    for (const e of ev) {
+      const fl = formPorDom.get(e.Dominio) || [];
+      const fe = dateKey(e.Inicio);
+      for (const f of fl) {
+        if (!f.Fecha) continue;
+        const ds = Math.round((keyToDT(f.Fecha) - keyToDT(fe)) / DIA); // positivo = Form completado después de la carga
+        const dd = Math.abs(ds);
+        const litrosIguales = f.Litros != null && Math.abs(f.Litros - e.Litros) <= Math.max(1, e.Litros * tolPct);
+        if (!(dd <= diasTol || (ds > 0 && ds <= demoraForm && litrosIguales))) continue;
+        pares.push({ e, f, score: (f.Litros == null ? 500 : Math.abs(f.Litros - e.Litros)) + 10 * dd });
+      }
+    }
+    pares = pares.map((p, i) => Object.assign(p, { ord: i })).sort((a, b) => a.score - b.score || a.e.EventoID - b.e.EventoID || a.ord - b.ord);
+    const usadoE = new Set(), usadoF = new Set(), match = new Map();
+    for (const p of pares) {
+      if (usadoE.has(p.e.EventoID) || usadoF.has(p.f.FormID)) continue;
+      usadoE.add(p.e.EventoID); usadoF.add(p.f.FormID); match.set(p.e.EventoID, p.f);
+    }
+    // 2) Posición GPS al momento de la carga
+    const ultimoPunto = (dom, t) => {
+      const files = puntos.get(dom); if (!files) return null;
+      let best = null;
+      for (const s of files) {
+        const I = s.info;
+        if (I.n === 0 || I.T[0] > t) continue;
+        let lo = 0, hi = I.n - 1;
+        while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (I.T[mid] <= t) lo = mid; else hi = mid - 1; }
+        if (I.T[lo] <= t && (!best || I.T[lo] >= best.t)) best = { t: I.T[lo], vel: I.V[lo], lat: I.LA[lo], lon: I.LO[lo], dist: s.Offset + I.DA[lo] };
+      }
+      return best;
+    };
+    let cargas = ev.map((e) => {
+      const f = match.get(e.EventoID) || null;
+      const litrosForm = f ? f.Litros : null;
+      const dif = litrosForm == null ? null : round(litrosForm - e.Litros, 2);
+      const estadoForm = !f ? 'SIN RESPUESTA EN FORM' : litrosForm == null ? 'LITROS ILEGIBLES EN FORM' : Math.abs(dif) > e.Litros * tolPct ? 'DIFERENCIA DE LITROS' : 'OK';
+      const g = ultimoPunto(e.Dominio, e.Inicio);
+      const minutos = g ? round((e.Inicio - g.t) / 60000, 1) : null;
+      const estGPS = minutos == null ? 'SIN DATOS GPS' : minutos > tolMin ? 'SIN POSICION CERCANA' : (g.vel > velMax ? 'EN MOVIMIENTO' : 'OK');
+      return Object.assign({}, e, {
+        FormID: f ? f.FormID : null, 'Chofer Form': f ? f.ChoferForm : null, 'Litros Form': litrosForm, 'Lleno Form': f ? f.TanqueLleno : null, 'Dif litros Form-YPF': dif, 'Estado Form': estadoForm,
+        'Estado GPS en carga': estGPS, 'Minutos desde ultima posicion': minutos, 'Velocidad GPS en carga': g && minutos != null ? g.vel : null,
+        'Ubicacion GPS': minutos == null ? null : linkMapa(g.lat, g.lon), DistGPS: minutos == null ? null : g.dist
+      });
+    });
+    // 3) ¿Llenó el tanque? Parcial si el Form dice NO, o si los litros no alcanzan para los km desde la carga anterior
+    cargas = sortBy(cargas, (c) => c.Dominio, (c) => c.Inicio);
+    cargas.forEach((c, i) => {
+      const a = i > 0 ? cargas[i - 1] : null;
+      const kmAnt = a && a.Dominio === c.Dominio && c.DistGPS != null && a.DistGPS != null ? c.DistGPS - a.DistGPS : null;
+      const parcialAuto = kmAnt != null && kmAnt > 0 && c.Litros < pctParcial * kmAnt * consRef / 100;
+      c['Tanque lleno'] = !(c['Lleno Form'] === false || parcialAuto);
+      c['Origen dato lleno'] = c['Lleno Form'] === false ? 'Form: NO se lleno' : parcialAuto ? 'Automatico: litros insuficientes para los km' : c['Lleno Form'] === true ? 'Form: SI' : 'Sin dato (se toma como lleno)';
+    });
+    // 4) Tramos entre llenados
+    const porDomC = groupBy(cargas, (c) => c.Dominio);
+    for (const [dom, lista] of porDomC) {
+      let pend = [];
+      let prevFull = null;
+      for (const c of lista) {
+        pend.push(c);
+        if (!c['Tanque lleno']) { c['Cargas en ciclo'] = null; c['Litros ciclo'] = null; c['Km ciclo'] = null; c['Consumo L/100km'] = null; c.InicioAnt = null; c.DistGPSAnt = null; c['Estado ciclo'] = 'CARGA PARCIAL (suma al proximo llenado)'; continue; }
+        c['Cargas en ciclo'] = pend.length; c['Litros ciclo'] = sum(pend.map((x) => x.Litros)); pend = [];
+        c.InicioAnt = prevFull ? prevFull.Inicio : null; c.DistGPSAnt = prevFull ? prevFull.DistGPS : null;
+        c['Km ciclo'] = (!prevFull || c.DistGPS == null || c.DistGPSAnt == null) ? null : round(c.DistGPS - c.DistGPSAnt, 1);
+        const cob = c['Km ciclo'] == null ? false : mesesEntre(monthKey(c.InicioAnt), monthKey(c.Inicio)).every((m) => satMeses.has(dom + '|' + m));
+        c['Consumo L/100km'] = (c['Km ciclo'] == null || c['Km ciclo'] <= 0 || !cob) ? null : round(c['Litros ciclo'] / c['Km ciclo'] * 100, 2);
+        c['Estado ciclo'] = !prevFull ? 'PRIMER LLENADO (sin ciclo previo)' : (c.DistGPS == null || c.DistGPSAnt == null) ? 'SIN DATOS GPS' : !cob ? 'FALTA ARCHIVO SATELITAL' :
+          c['Consumo L/100km'] == null ? 'SIN KM ENTRE LLENADOS' : (c['Consumo L/100km'] < cMin || c['Consumo L/100km'] > cMax) ? 'CONSUMO FUERA DE RANGO' : 'OK';
+        prevFull = c;
+      }
+      for (const c of pend) { /* parciales después del último llenado: quedan abiertas */ }
+    }
+    cargas.forEach((c) => {
+      const fl = flotaMap.get(c.Dominio) || {};
+      c.Marca = fl.Marca || null; c.Modelo = fl.Modelo || null; c['Año'] = fl.Anio || null;
+      c['Odometro valido'] = c['Odometro YPF'] != null && c['Odometro YPF'] >= odoMin;
+      c['Precio YER promedio'] = c.Litros === 0 ? null : round(c['Importe YER'] / c.Litros, 2);
+      c.Quincena = +dateKey(c.Inicio).slice(8, 10) <= 15 ? '1ra quincena' : '2da quincena';
+      c['Fecha y hora'] = c.Inicio; c['Inicio ciclo'] = c.InicioAnt; c['Dist GPS inicio ciclo'] = c.DistGPSAnt; c['Dist GPS fin ciclo'] = c.DistGPS;
+    });
+    cargas = sortBy(cargas, (c) => c.Inicio);
+
+    // ============ Resumen (por mes, camión y chofer)
+    log('Armando el resumen...');
+    const keyMDC = (m, d, c) => m + '|' + d + '|' + c;
+    const res = new Map();
+    const fila = (m, d, c) => {
+      const k = keyMDC(m, d, c); let r = res.get(k);
+      if (!r) { r = { Mes: m, Dominio: d, Chofer: c }; res.set(k, r); }
+      return r;
+    };
+    for (const [k, g] of groupBy(diario, (x) => keyMDC(x.Mes, x.Dominio, x.Chofer))) {
+      const r = fila(g[0].Mes, g[0].Dominio, g[0].Chofer);
+      r['Km recorridos'] = sum(g.map((x) => x.Km)); r['Km normal'] = sum(g.map((x) => x['Km normal'])); r['Km exceso 1'] = sum(g.map((x) => x['Km exceso 1'])); r['Km exceso 2'] = sum(g.map((x) => x['Km exceso 2']));
+      r['Horas movimiento'] = sum(g.map((x) => x['Horas movimiento'])); r['Horas ralenti'] = sum(g.map((x) => x['Horas ralenti']));
+      const vm = g.map((x) => x['Velocidad maxima']).filter((x) => x != null); r['Velocidad maxima'] = vm.length ? Math.max(...vm) : null;
+      r['Dias con movimiento'] = g.filter((x) => x.Km > 0).length;
+    }
+    for (const [k, g] of groupBy(cargas, (x) => keyMDC(x.Mes, x.Dominio, x.Chofer))) {
+      const r = fila(g[0].Mes, g[0].Dominio, g[0].Chofer);
+      const ok = g.filter((x) => x['Estado ciclo'] === 'OK').map((x) => x['Consumo L/100km']).filter((x) => x != null);
+      r.Cargas = g.length; r['Litros cargados'] = sum(g.map((x) => x.Litros)); r['Importe YER'] = sum(g.map((x) => x['Importe YER']));
+      r['Consumo min ciclo'] = ok.length ? Math.min(...ok) : null; r['Consumo max ciclo'] = ok.length ? Math.max(...ok) : null;
+      r['Consumo prom ciclos'] = ok.length ? round(sum(ok) / ok.length, 2) : null;
+      r['Cargas sin Form'] = g.filter((x) => x['Estado Form'] === 'SIN RESPUESTA EN FORM').length;
+      r['Cargas con diferencia de litros'] = g.filter((x) => x['Estado Form'] === 'DIFERENCIA DE LITROS').length;
+      r['Cargas con alerta GPS'] = g.filter((x) => x['Estado GPS en carga'] !== 'OK').length;
+    }
+    // Consumo: tramos entre llenados, evaluados en el mes en que cierran, repartidos por día y chofer según km GPS
+    const llenos = sortBy(cargas.filter((c) => c['Tanque lleno'] && c['Dist GPS fin ciclo'] != null), (c) => c.Dominio, (c) => c.Inicio);
+    const llenosPorDom = groupBy(llenos, (c) => c.Dominio);
+    const kmMes = new Map(); // dom|mes -> km
+    for (const d of diario) kmMes.set(d.Dominio + '|' + d.Mes, nz(kmMes.get(d.Dominio + '|' + d.Mes)) + d.Km);
+    const doms = [...new Set(diario.map((d) => d.Dominio))];
+    const totalDom = (dom) => sum([...kmMes.entries()].filter((e) => e[0].startsWith(dom + '|')).map((e) => e[1]));
+    const inicioMes = (dom, m) => sum([...kmMes.entries()].filter((e) => e[0].startsWith(dom + '|') && e[0].split('|')[1] < m).map((e) => e[1]));
+    const segsDe = new Map();
+    for (const dom of doms) {
+      const cs = llenosPorDom.get(dom) || [];
+      const n = cs.length, tot = totalDom(dom);
+      const out = [];
+      out.push({ Id: 0, A: 0, B: n === 0 ? tot : cs[0]['Dist GPS fin ciclo'], Tasa: null, MesC: null });
+      for (let i = 1; i < n; i++) {
+        const a = cs[i - 1]['Dist GPS fin ciclo'], b = cs[i]['Dist GPS fin ciclo'], cn = cs[i]['Consumo L/100km'], lt = cs[i]['Litros ciclo'];
+        out.push({ Id: i, A: a, B: b, Tasa: (cn == null || lt == null || b - a <= 0) ? null : lt / (b - a), MesC: cs[i].Mes });
+      }
+      if (n > 0) out.push({ Id: n, A: cs[n - 1]['Dist GPS fin ciclo'], B: tot, Tasa: null, MesC: null });
+      segsDe.set(dom, out.filter((s) => s.A != null && s.B != null && s.B > s.A));
+    }
+    const cons = new Map();
+    for (const dom of doms) {
+      const dias = diario.filter((d) => d.Dominio === dom); // ya ordenado por fecha
+      let acc = 0;
+      const ss = (segsDe.get(dom) || []).filter((s) => s.Tasa != null);
+      for (const d of dias) {
+        const ini = acc, fin = acc + nz(d.Km); acc = fin;
+        for (const s of ss) {
+          if (!(s.B > ini && s.A < fin)) continue;
+          const k = Math.min(s.B, fin) - Math.max(s.A, ini);
+          const key = keyMDC(s.MesC, dom, d.Chofer);
+          let c = cons.get(key); if (!c) { c = { L: 0, K: 0, ids: new Set() }; cons.set(key, c); }
+          c.L += k * s.Tasa; c.K += k; c.ids.add(s.Id);
+        }
+      }
+    }
+    for (const [k, c] of cons) {
+      const r = res.get(k); if (!r) continue; // solo filas que existen en el mes (igual que el Excel)
+      r['Litros ciclos OK'] = c.L === 0 ? null : round(c.L, 1); r['Km ciclos OK'] = c.K === 0 ? null : round(c.K, 1); r['Ciclos medidos'] = c.ids.size;
+    }
+    let resumen = [...res.values()];
+    const pct = (a, b) => (a == null || b == null || b === 0 ? null : a / b);
+    resumen.forEach((r) => {
+      r['% km normal'] = pct(r['Km normal'], r['Km recorridos']); r['% km exceso 1'] = pct(r['Km exceso 1'], r['Km recorridos']); r['% km exceso 2'] = pct(r['Km exceso 2'], r['Km recorridos']);
+      r['% tiempo en ralenti'] = pct(r['Horas ralenti'], r['Horas ralenti'] == null || r['Horas movimiento'] == null ? null : r['Horas ralenti'] + r['Horas movimiento']);
+      r['Consumo L/100km'] = !r['Km ciclos OK'] ? null : round(r['Litros ciclos OK'] / r['Km ciclos OK'] * 100, 2);
+      r['Precio promedio YER'] = !r['Litros cargados'] ? null : round(r['Importe YER'] / r['Litros cargados'], 2);
+      r['Costo combustible por km'] = r['Consumo L/100km'] == null || r['Precio promedio YER'] == null ? null : round(r['Consumo L/100km'] / 100 * r['Precio promedio YER'], 2);
+      if (r['Ciclos medidos'] == null) r['Ciclos medidos'] = r['Litros ciclos OK'] == null ? null : 0;
+    });
+    // Odómetros (control)
+    const fo = form.filter((f) => f.Km != null && f.KmFueraDeSecuencia !== true && f.Dominio && f.Fecha);
+    const go = new Map();
+    for (const [k, g] of groupBy(fo, (f) => f.Mes + '|' + f.Dominio)) {
+      const kms = g.map((x) => x.Km), fs = g.map((x) => x.Fecha).sort();
+      go.set(k, { km: g.length < 2 ? null : Math.max(...kms) - Math.min(...kms), per: ddmm(fs[0]) + ' al ' + ddmm(fs[fs.length - 1]) });
+    }
+    const gy = new Map();
+    for (const [k, g] of groupBy(cargas.filter((c) => c['Odometro valido']), (c) => c.Mes + '|' + c.Dominio)) {
+      const o = g.map((x) => x['Odometro YPF']), ts = g.map((x) => x.Inicio);
+      gy.set(k, { km: g.length < 2 ? null : Math.max(...o) - Math.min(...o), per: ddmm(dateKey(Math.min(...ts))) + ' al ' + ddmm(dateKey(Math.max(...ts))) });
+    }
+    resumen.forEach((r) => {
+      const a = go.get(r.Mes + '|' + r.Dominio), b = gy.get(r.Mes + '|' + r.Dominio);
+      r['Km odometro Form'] = a ? a.km : null; r['Periodo odometro Form'] = a ? a.per : null;
+      r['Km odometro YPF'] = b ? b.km : null; r['Periodo odometro YPF'] = b ? b.per : null;
+    });
+    // Último consumo medido
+    const medidos = resumen.filter((r) => r['Consumo L/100km'] != null);
+    resumen.forEach((r) => {
+      if (r['Consumo L/100km'] != null) { r['Consumo informado'] = r['Consumo L/100km']; r['Origen consumo'] = 'Del mes'; return; }
+      const prev = medidos.filter((x) => x.Dominio === r.Dominio && x.Mes < r.Mes).sort((a, b) => (a.Mes < b.Mes ? 1 : a.Mes > b.Mes ? -1 : 0))[0];
+      r['Consumo informado'] = prev ? prev['Consumo L/100km'] : null; r['Origen consumo'] = prev ? 'Último medido: ' + prev.Mes : 'Sin datos';
+    });
+    // Litros del mes calendario y tanque al cierre (por camión)
+    const tasaEst = (dom, m) => {
+      const propia = resumen.filter((x) => x.Dominio === dom && x.Mes === m && x['Consumo informado'] != null).map((x) => x['Consumo informado']);
+      const fl = resumen.filter((x) => x.Mes === m && x['Consumo informado'] != null).map((x) => x['Consumo informado']);
+      return propia.length ? sum(propia) / propia.length : fl.length ? sum(fl) / fl.length : null;
+    };
+    const cgPorDom = groupBy(sortBy(cargas.filter((c) => c['Dist GPS fin ciclo'] != null), (c) => c.Dominio, (c) => c.Inicio), (c) => c.Dominio);
+    const porCamionMes = new Map();
+    for (const [k, km] of kmMes) {
+      const [dom, m] = k.split('|');
+      const ini = inicioMes(dom, m), fin = ini + km;
+      const te = tasaEst(dom, m);
+      let real = 0, est = 0;
+      for (const s of segsDe.get(dom) || []) {
+        const kk = Math.max(0, Math.min(s.B, fin) - Math.max(s.A, ini));
+        if (s.Tasa != null) real += kk * s.Tasa; else if (te != null) est += kk * te / 100;
+      }
+      const previas = (cgPorDom.get(dom) || []).filter((c) => c.Mes <= m);
+      const ult = previas.length ? previas[previas.length - 1] : null;
+      const kmDesde = ult ? Math.max(0, fin - ult['Dist GPS fin ciclo']) : null;
+      const cap = (flotaMap.get(dom) || {}).Capacidad;
+      const llPrev = (llenosPorDom.get(dom) || []).filter((c) => c.Mes <= m);
+      const uf = llPrev.length ? llPrev[llPrev.length - 1] : null;
+      const kmFull = uf ? Math.max(0, fin - uf['Dist GPS fin ciclo']) : null;
+      const parc = uf ? sum(previas.filter((c) => c.Inicio > uf.Inicio).map((c) => c.Litros)) : 0;
+      const usados = kmFull == null || te == null ? null : kmFull * te / 100;
+      const stock = cap == null || usados == null ? null : Math.max(0, Math.min(cap, cap - usados + parc));
+      porCamionMes.set(k, { KmMes: km, LitrosMes: real + est, EstimadosMes: est, FechaUlt: ult ? ult.Inicio : null, KmDesde: kmDesde, Stock: stock });
+    }
+    resumen.forEach((r) => {
+      const x = porCamionMes.get(r.Dominio + '|' + r.Mes);
+      const ok = x && x.KmMes && r['Km recorridos'] != null;
+      r['Litros consumidos mes calendario'] = ok ? round(x.LitrosMes * r['Km recorridos'] / x.KmMes, 1) : null;
+      r['Litros estimados mes calendario'] = ok ? round(x.EstimadosMes * r['Km recorridos'] / x.KmMes, 1) : null;
+      r['Fecha ultima carga'] = x ? x.FechaUlt : null;
+      r['Km desde ultima carga al cierre'] = x && x.KmDesde != null ? round(x.KmDesde, 1) : null;
+      r['Litros estimados en tanque al cierre'] = x && x.Stock != null ? round(x.Stock, 0) : null;
+      const fl = flotaMap.get(r.Dominio) || {};
+      r.Marca = fl.Marca || null; r.Modelo = fl.Modelo || null; r['Año'] = fl.Anio || null;
+    });
+    resumen = sortBy(resumen, [(r) => r.Mes, -1], (r) => r.Chofer, (r) => r.Dominio);
+
+    // ============ Precios
+    const precios = [];
+    for (const [k, g] of groupBy(tickets.filter((t) => t.EsCombustible), (t) => [t.Mes, t.Quincena, t.Provincia, t.Localidad, t.Producto].join('|'))) {
+      const L = sum(g.map((x) => x.Litros)), IY = sum(g.map((x) => x['Importe YER'])), IP = sum(g.map((x) => x['Importe PVP']));
+      const py = g.map((x) => x['Precio YER']).filter((x) => x != null);
+      precios.push({ Mes: g[0].Mes, Quincena: g[0].Quincena, Provincia: g[0].Provincia, Localidad: g[0].Localidad, Producto: g[0].Producto, Cargas: g.length, Litros: L, 'Importe YER': IY, 'Importe PVP': IP,
+        'Precio YER minimo': py.length ? Math.min(...py) : null, 'Precio YER maximo': py.length ? Math.max(...py) : null, 'Precio YER promedio simple': py.length ? round(sum(py) / py.length, 2) : null,
+        'Precio YER ponderado': L ? round(IY / L, 2) : null, 'Precio PVP ponderado': L ? round(IP / L, 2) : null, 'Descuento convenio': IP ? 1 - IY / IP : null });
+    }
+
+    // ============ Alertas
+    log('Generando alertas...');
+    const num = (n, d) => (n == null ? '-' : Number(round(n, d)).toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d }));
+    const tx = (v) => (v == null ? '' : String(v));
+    const al = [];
+    const A = (sev, tipo, base, det) => al.push({ Mes: base.Mes, Severidad: sev, Tipo: tipo, Dominio: base.Dominio, Chofer: base.Chofer, Fecha: base.Fecha, Detalle: det });
+    for (const c of cargas) {
+      const b = { Mes: c.Mes, Dominio: c.Dominio, Chofer: c.Chofer, Fecha: c.Inicio };
+      if (c['Estado Form'] === 'SIN RESPUESTA EN FORM') A('Media', 'Carga YPF sin respuesta en el Form', b, num(c.Litros, 2) + ' L en ' + tx(c.Localidad));
+      if (c['Estado Form'] === 'DIFERENCIA DE LITROS') A('Alta', 'Litros del Form distintos a YPF', b, 'YPF: ' + num(c.Litros, 2) + ' L / Form: ' + num(c['Litros Form'], 2) + ' L (dif. ' + num(c['Dif litros Form-YPF'], 2) + ' L) en ' + tx(c.Localidad));
+      if (c['Estado Form'] === 'LITROS ILEGIBLES EN FORM') A('Baja', 'Litros ilegibles en el Form', b, 'Carga de ' + num(c.Litros, 2) + ' L en ' + tx(c.Localidad) + '. Revisar la respuesta del Form Nº ' + c.FormID);
+      if (c['Estado GPS en carga'] === 'EN MOVIMIENTO') A('Alta', 'Camion en movimiento al momento de la carga', b, 'Circulaba a ' + num(c['Velocidad GPS en carga'], 0) + ' km/h cuando se registró la carga en ' + tx(c.Localidad) + '. ' + tx(c['Ubicacion GPS']));
+      if (c['Estado GPS en carga'] === 'SIN POSICION CERCANA') A('Media', 'Sin posicion GPS cercana a la carga', b, 'Última posición ' + num(c['Minutos desde ultima posicion'], 0) + ' min antes de la carga en ' + tx(c.Localidad) + '. ' + tx(c['Ubicacion GPS']));
+      if (c['Estado GPS en carga'] === 'SIN DATOS GPS') A('Media', 'Sin datos satelitales para la carga', b, 'No hay archivo satelital que cubra la carga en ' + tx(c.Localidad));
+      if (c['Estado ciclo'] === 'CONSUMO FUERA DE RANGO') A('Media', 'Consumo fuera de rango', b, num(c['Consumo L/100km'], 2) + ' L/100km entre llenados (' + num(c['Litros ciclo'], 2) + ' L / ' + num(c['Km ciclo'], 1) + ' km)');
+      if (c['Odometro valido'] === false) A('Baja', 'Odometro invalido cargado en el surtidor', b, 'Odómetro registrado por YPF: ' + (c['Odometro YPF'] == null ? 'vacío' : c['Odometro YPF']));
+      if (c.Chofer === 'SIN ASIGNAR') A('Media', 'Carga sin chofer asignado', b, 'Completar la tabla ASIGNACIONES para ' + c.Dominio);
+      const cap = (flotaMap.get(c.Dominio) || {}).Capacidad;
+      if (cap != null && c.Litros > cap * 1.02) A('Alta', 'Litros cargados superan la capacidad de los tanques', b, num(c.Litros, 2) + ' L cargados; capacidad total ' + num(cap, 0) + ' L. En ' + tx(c.Localidad));
+    }
+    const autorizado = up(P(cfg, 'Combustible autorizado'));
+    const precioAut = (mes, prov) => {
+      const l = tickets.filter((x) => x.EsCombustible && up(x.Producto) === autorizado && x.Mes === mes);
+      const lp = l.filter((x) => x.Provincia === prov);
+      const pw = (arr) => { const L = sum(arr.map((x) => x.Litros)); return L ? sum(arr.map((x) => x['Importe YER'])) / L : null; };
+      return pw(lp) != null ? [pw(lp), prov] : pw(l) != null ? [pw(l), 'todas las zonas'] : [null, null];
+    };
+    for (const t of tickets.filter((x) => x.EsCombustible && autorizado && up(x.Producto) !== autorizado)) {
+      const [pa, zona] = precioAut(t.Mes, t.Provincia);
+      const sob = pa == null || t['Precio YER'] == null ? null : (t['Precio YER'] - pa) * t.Litros;
+      A('Media', 'Combustible distinto al autorizado', { Mes: t.Mes, Dominio: t.Dominio, Chofer: t.Chofer, Fecha: t.FechaHora },
+        'Cargó ' + t.Producto + ': ' + num(t.Litros, 2) + ' L a $ ' + num(t['Precio YER'], 2) + '/L en ' + tx(t.Localidad) + '.' + (pa == null ? '' : ' ' + autorizado + ' en ' + zona + ': $ ' + num(pa, 2) + '/L. Sobrecosto estimado: $ ' + num(sob, 0) + '.'));
+    }
+    for (const t of tickets.filter((x) => !x.EsCombustible)) A('Media', 'Producto no combustible con tarjeta del camion', { Mes: t.Mes, Dominio: t.Dominio, Chofer: t.Chofer, Fecha: t.FechaHora }, t.Producto + ' (' + num(t['Importe YER'], 2) + ' $) en ' + tx(t.Localidad));
+    const usados = new Set(cargas.map((c) => c.FormID).filter((x) => x != null));
+    for (const f of form.filter((x) => mesesYPF.has(x.Mes))) {
+      const b = { Mes: f.Mes, Dominio: f.Dominio, Chofer: chofer(f.Dominio, f.Fecha), Fecha: f.MarcaTemporal };
+      if (flotaMap.has(f.Dominio) && !usados.has(f.FormID)) A('Media', 'Respuesta del Form sin carga en YPF', b, 'Form Nº ' + f.FormID + ': ' + num(f.Litros, 2) + ' L declarados para el ' + ddmmyyyy(f.Fecha) + '. Puede ser una carga fuera del convenio o un error de fecha/patente.');
+      if (!flotaMap.has(f.Dominio)) A('Media', 'Patente del Form no reconocida', b, 'Form Nº ' + f.FormID + ": patente '" + (f.PatenteForm == null ? 'vacía' : f.PatenteForm) + "'. Corregir o agregar en la tabla ALIAS.");
+      if (f.KmIlegible || f.KmFueraDeSecuencia) A('Baja', 'Km del Form ilegibles o fuera de secuencia', b, 'Form Nº ' + f.FormID + ": km informados '" + (f.KmTexto == null ? '' : f.KmTexto) + "'");
+    }
+    for (const s of satControl.filter((x) => x.Control === 'NO CIERRA')) A('Alta', 'Km del satelital no cierran', { Mes: s.Mes, Dominio: s.Dominio, Chofer: chofer(s.Dominio, dateKey(s.Inicio)), Fecha: s.Inicio }, 'Archivo ' + s.Archivo + ': calculado ' + num(s['Km calculados'], 1) + ' km vs proveedor ' + num(s['Km segun proveedor'], 1) + ' km');
+    for (const h of huecos) A('Media', 'Equipo satelital sin reportar con motor encendido', { Mes: h.Fecha.slice(0, 7), Dominio: h.Dominio, Chofer: chofer(h.Dominio, h.Fecha), Fecha: h.FechaHora }, 'Sin registros durante ' + num(h.MinutosTramo / 60, 1) + ' horas. Estado informado: ' + tx(h.Estado) + '. ' + tx(linkMapa(h.Lat, h.Lon)));
+    const cgMes = new Map();
+    for (const c of cargas) cgMes.set(keyMDC(c.Mes, c.Dominio, c.Chofer), c);
+    for (const c of cgMes.values()) if (!satMeses.has(c.Dominio + '|' + c.Mes)) A('Alta', 'Falta el archivo satelital del mes', { Mes: c.Mes, Dominio: c.Dominio, Chofer: c.Chofer, Fecha: null }, 'Hay cargas YPF de ' + c.Dominio + ' en ' + c.Mes + ' pero no hay archivo satelital cargado');
+    // --- Alertas de ASIGNACIONES
+    const umbralTaller = P(cfg, 'Km diarios para alertar camión en taller o parado');
+    const tramosDias = (dias) => { // agrupa días consecutivos -> texto
+      const ks = dias.slice().sort(); const grupos = [];
+      for (const k of ks) { const g = grupos[grupos.length - 1]; if (g && diasEntre(g[1], k) === 2) g[1] = k; else grupos.push([k, k]); }
+      return grupos.map((g) => g[0] === g[1] ? ddmm(g[0]) : ddmm(g[0]) + ' al ' + ddmm(g[1])).join(', ');
+    };
+    for (const [k, g] of groupBy(diario.filter((d) => esEspecial(d.Chofer) && d.Chofer !== 'SIN ASIGNAR' && d.Km > umbralTaller), (d) => d.Mes + '|' + d.Dominio + '|' + d.Chofer)) {
+      A('Alta', 'Camion en taller o parado con movimiento', { Mes: g[0].Mes, Dominio: g[0].Dominio, Chofer: g[0].Chofer, Fecha: keyToDT(g[0].Fecha) },
+        'Figura como ' + g[0].Chofer + ' en ASIGNACIONES pero hizo ' + num(sum(g.map((x) => x.Km)), 1) + ' km (' + tramosDias(g.map((x) => x.Fecha)) + '). Revisar desde qué fecha volvió a trabajar y con qué chofer.');
+    }
+    for (const c of cargas.filter((x) => esEspecial(x.Chofer) && x.Chofer !== 'SIN ASIGNAR')) {
+      A('Alta', 'Camion en taller o parado con movimiento', { Mes: c.Mes, Dominio: c.Dominio, Chofer: c.Chofer, Fecha: c.Inicio },
+        'Carga de ' + num(c.Litros, 2) + ' L en ' + tx(c.Localidad) + ' con el camión en ' + c.Chofer + (c['Chofer Form'] ? ". El Form lo completó '" + c['Chofer Form'] + "'" : '') + '.');
+    }
+    for (const [k, g] of groupBy(diario.filter((d) => d.Chofer === 'SIN ASIGNAR' && d.Km > 0), (d) => d.Mes + '|' + d.Dominio)) {
+      A('Media', 'Km sin chofer asignado', { Mes: g[0].Mes, Dominio: g[0].Dominio, Chofer: 'SIN ASIGNAR', Fecha: keyToDT(g[0].Fecha) },
+        num(sum(g.map((x) => x.Km)), 1) + ' km sin chofer en ASIGNACIONES (' + tramosDias(g.map((x) => x.Fecha)) + '). Esos km y excesos no se atribuyen a nadie.');
+    }
+    const kmDia = groupBy(diario.filter((d) => d.Km > 0 && !esEspecial(d.Chofer)), (d) => d.Fecha + '|' + d.Chofer);
+    const dobles = [];
+    for (const [k, g] of kmDia) { const ds = [...new Set(g.map((x) => x.Dominio))]; if (ds.length > 1) dobles.push({ Mes: g[0].Mes, Fecha: g[0].Fecha, Chofer: g[0].Chofer, doms: ds.sort().join(' y '), km: g.map((x) => x.Dominio + ' ' + num(x.Km, 0) + ' km').join(', ') }); }
+    for (const [k, g] of groupBy(dobles, (x) => x.Mes + '|' + x.Chofer + '|' + x.doms)) {
+      if (g.length < 2) continue; // un solo día = cambio de camión
+      A('Alta', 'Chofer en dos camiones el mismo dia', { Mes: g[0].Mes, Dominio: g[0].doms.replace(' y ', ' / '), Chofer: g[0].Chofer, Fecha: keyToDT(g[0].Fecha) },
+        g[0].Chofer + ' tiene km en ' + g[0].doms + ' el mismo día en ' + g.length + ' días (' + tramosDias(g.map((x) => x.Fecha)) + '). Una de las dos asignaciones está mal.');
+    }
+    const mesesDatos = new Set([].concat(diario.map((d) => d.Mes), [...mesesYPF]));
+    for (const v of validarAsignaciones(cfg).filter((x) => x.tipo === 'Asignaciones superpuestas en el mismo camion')) {
+      for (const m of mesesEntre(v.desde, v.hasta === '9999-12-31' ? [...mesesDatos].sort().pop() || v.desde : v.hasta)) {
+        if (mesesDatos.has(m)) A('Alta', 'Asignaciones superpuestas en el mismo camion', { Mes: m, Dominio: v.dominio, Chofer: v.chofer, Fecha: null }, v.texto);
+      }
+    }
+    for (const c of cargas.filter((x) => x['Chofer Form'])) {
+      const a = sinAcentos(c.Chofer), f = sinAcentos(c['Chofer Form']);
+      if (!f) continue;
+      const coincide = !esEspecial(c.Chofer) && a !== 'SIN ASIGNAR' && (f.includes(a) || a.includes(f) || f.split(' ').some((t) => t.length >= 4 && a.split(' ').includes(t)));
+      if (!coincide && !(esEspecial(c.Chofer) && c.Chofer !== 'SIN ASIGNAR')) A('Media', 'Chofer del Form distinto al asignado', { Mes: c.Mes, Dominio: c.Dominio, Chofer: c.Chofer, Fecha: c.Inicio },
+        "Form Nº " + c.FormID + " completado por '" + c['Chofer Form'] + "'; en ASIGNACIONES figura " + c.Chofer + ' para ' + c.Dominio + ' ese día.');
+    }
+
+    const cfgA = new Map((cfg.configAlertas || []).map((c) => [c.Tipo, c]));
+    const proper = (s) => { s = String(s).trim().toLowerCase(); return s.charAt(0).toUpperCase() + s.slice(1); };
+    let alertas = al.filter((a) => mesesYPF.has(a.Mes)).map((a) => {
+      const c = cfgA.get(a.Tipo);
+      return Object.assign(a, { Severidad: c && c.Prioridad ? proper(c.Prioridad) : a.Severidad, 'En tablero': c && c.Mostrar ? up(c.Mostrar) : 'SI' });
+    });
+    const ordSev = (s) => (s === 'Alta' ? 1 : s === 'Media' ? 2 : 3);
+    alertas = sortBy(alertas, [(a) => a.Mes, -1], (a) => ordSev(a.Severidad), (a) => a.Tipo, (a) => a.Fecha);
+
+    const meses = [...new Set([].concat(resumen.map((r) => r.Mes), tickets.map((t) => t.Mes)))].filter(Boolean).sort().reverse();
+    log('Listo.');
+    return { tickets, eventos: ev, cargas, diario, excesos, satControl, resumen, precios, alertas, form, meses, errores, flota, cfg };
+  }
+
+  const api = {
+    procesar, validarAsignaciones, detectarTipo, leerSatelital, leerYPF, leerForm, leerConfigExcel, configDefecto,
+    PARAMETROS_DEFECTO, DESCRIPCION_PARAMETROS, TIPOS_ALERTA,
+    util: { round, dateKey, monthKey, normDominio, parseFechaYPF, parseFechaSolo, numeroForm, toNumber }
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.Motor = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+
+<!-- =============================================================================
+     INTERFAZ
+     ============================================================================= -->
+<script>
+(function () {
+'use strict';
+const $ = (s, el) => (el || document).querySelector(s);
+const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const CFG_KEY = 'lince_combustible_config_v3';
+const TEMA_KEY = 'lince_combustible_tema';
+
+// ---------------------------------------------------------------- formato
+const nf = (d) => new Intl.NumberFormat('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d });
+const F = { 0: nf(0), 1: nf(1), 2: nf(2) };
+const fN = (v, d) => (v == null || v === '' || !isFinite(v) ? '-' : F[d == null ? 0 : d].format(v));
+const fP = (v, d) => (v == null || !isFinite(v) ? '-' : F[d == null ? 2 : d].format(v * 100) + '%');
+const f$ = (v, d) => (v == null || !isFinite(v) ? '-' : '$ ' + F[d == null ? 0 : d].format(v));
+const pad = (n) => (n < 10 ? '0' : '') + n;
+const fDT = (t) => { if (t == null) return ''; const d = new Date(t); return pad(d.getUTCDate()) + '/' + pad(d.getUTCMonth() + 1) + '/' + d.getUTCFullYear() + ' ' + pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()); };
+const fD = (k) => (k ? k.slice(8, 10) + '/' + k.slice(5, 7) + '/' + k.slice(0, 4) : '');
+const MESN = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const fMes = (m) => (m ? MESN[+m.slice(5, 7) - 1].replace(/^./, (c) => c.toUpperCase()) + ' ' + m.slice(0, 4) : '');
+const linkify = (s) => esc(s).replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank" rel="noopener">ver</a>');
+
+// ---------------------------------------------------------------- estado
+const S = {
+  archivos: [], // {id, nombre, tipo, estado, detalle, datos}
+  cfg: cargarCfg(),
+  res: null,
+  mes: null,
+  detalle: 'resumen',
+  agrupar: 'chofer',
+  agr2b: 'camion',
+  per2b: 'mes',
+  cfgTab: 'parametros',
+  charts: {}
+};
+function cargarCfg() {
+  try { const t = localStorage.getItem(CFG_KEY); if (t) return completarCfg(JSON.parse(t)); } catch (e) {}
+  return Motor.configDefecto();
+}
+// Agrega a una configuración guardada los parámetros y tipos de alerta que se sumaron en versiones nuevas
+function completarCfg(c) {
+  const d = Motor.configDefecto();
+  for (const k of Object.keys(d)) if (c[k] == null) c[k] = d[k];
+  c.parametros = Object.assign({}, Motor.PARAMETROS_DEFECTO, c.parametros || {});
+  const tipos = new Set((c.configAlertas || []).map((x) => x.Tipo));
+  for (const a of d.configAlertas) if (!tipos.has(a.Tipo)) c.configAlertas.push(a);
+  return c;
+}
+function guardarCfg() { try { localStorage.setItem(CFG_KEY, JSON.stringify(S.cfg)); } catch (e) {} }
+
+// ---------------------------------------------------------------- comprobantes adjuntos (IndexedDB)
+// Cada archivo se guarda como { nombre, tipo, data (dataURL) }. En la plataforma web esto va al servidor.
+const ADJ = {
+  mem: new Map(), dbp: null,
+  db() {
+    if (this.dbp) return this.dbp;
+    this.dbp = new Promise((res) => { try { const rq = indexedDB.open('lince_combustible_adjuntos', 1); rq.onupgradeneeded = () => rq.result.createObjectStore('adj'); rq.onsuccess = () => res(rq.result); rq.onerror = () => res(null); } catch (e) { res(null); } });
+    return this.dbp;
+  },
+  async tx(modo, fn) { const db = await this.db(); if (!db) return null; return new Promise((res) => { try { const t = db.transaction('adj', modo); const r = fn(t.objectStore('adj')); t.oncomplete = () => res(r && r.result); t.onerror = () => res(null); } catch (e) { res(null); } }); },
+  async put(id, rec) { this.mem.set(id, rec); await this.tx('readwrite', (st) => st.put(rec, id)); },
+  async get(id) { if (this.mem.has(id)) return this.mem.get(id); const r = await this.tx('readonly', (st) => st.get(id)); if (r) this.mem.set(id, r); return r; },
+  async del(id) { this.mem.delete(id); await this.tx('readwrite', (st) => st.delete(id)); }
+};
+const leerComoDataURL = (blob) => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(blob); });
+// Las fotos se achican (máx. 1800 px, JPEG) para que no ocupen demasiado
+async function prepararAdjunto(file) {
+  if (/^image\//.test(file.type) && file.size > 400 * 1024) {
+    try {
+      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); });
+      const k = Math.min(1, 1800 / Math.max(img.width, img.height));
+      const cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(img.src);
+      return { nombre: file.name.replace(/\.[^.]+$/, '') + '.jpg', tipo: 'image/jpeg', data: cv.toDataURL('image/jpeg', 0.8) };
+    } catch (e) { /* si falla, se guarda el original */ }
+  }
+  if (file.size > 10 * 1024 * 1024) throw new Error('El archivo supera 10 MB.');
+  return { nombre: file.name, tipo: file.type || 'application/octet-stream', data: await leerComoDataURL(file) };
+}
+async function abrirAdjunto(id) {
+  const r = await ADJ.get(id);
+  if (!r) { alertaSuave('No se encontró el archivo adjunto en esta computadora. Si la configuración vino de otra PC, importala con "Importar configuración".'); return; }
+  const blob = await (await fetch(r.data)).blob();
+  const url = URL.createObjectURL(blob); window.open(url, '_blank'); setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+function alertaSuave(msg) { const d = document.createElement('div'); d.className = 'status err'; d.style.cssText = 'position:fixed;right:16px;bottom:16px;max-width:420px;z-index:50'; d.textContent = msg; document.body.appendChild(d); setTimeout(() => d.remove(), 7000); }
+document.addEventListener('click', (e) => { const a = e.target.closest('[data-adj-open]'); if (a) { e.preventDefault(); abrirAdjunto(a.dataset.adjOpen); } });
+
+// ---------------------------------------------------------------- tema
+function aplicarTema(t) { if (t) document.documentElement.setAttribute('data-theme', t); else document.documentElement.removeAttribute('data-theme'); }
+try { aplicarTema(localStorage.getItem(TEMA_KEY)); } catch (e) {}
+$('#btnTema').onclick = () => {
+  const actual = document.documentElement.getAttribute('data-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  const nuevo = actual === 'dark' ? 'light' : 'dark';
+  aplicarTema(nuevo); try { localStorage.setItem(TEMA_KEY, nuevo); } catch (e) {}
+  if (S.res) renderTodo();
+};
+
+// ---------------------------------------------------------------- pestañas
+$$('#tabs button').forEach((b) => b.onclick = () => irA(b.dataset.tab));
+function irA(tab) {
+  $$('#tabs button').forEach((x) => x.classList.toggle('on', x.dataset.tab === tab));
+  $$('section.tab').forEach((s) => s.classList.toggle('on', s.id === 'tab-' + tab));
+  if (tab === 'tablero') renderTablero();
+  if (tab === 'precios') renderPrecios();
+  if (tab === 'info') renderInfo();
+  if (tab === 'alertas') renderAlertas();
+  if (tab === 'detalle') renderDetalle();
+  if (tab === 'config') renderConfig();
+}
+
+// ---------------------------------------------------------------- carga de archivos
+let idSeq = 0;
+$('#btnCarpeta').onclick = () => $('#inpCarpeta').click();
+$('#btnArchivos').onclick = () => $('#inpArchivos').click();
+$('#btnLimpiar').onclick = () => { S.archivos = []; S.res = null; listarArchivos(); recalcular(); };
+$('#inpCarpeta').onchange = (e) => { agregarArchivos([...e.target.files]); e.target.value = ''; };
+$('#inpArchivos').onchange = (e) => { agregarArchivos([...e.target.files]); e.target.value = ''; };
+const drop = $('#drop');
+['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', async (e) => {
+  const items = e.dataTransfer.items ? [...e.dataTransfer.items] : [];
+  const files = [];
+  const leerEntrada = (entry) => new Promise((res) => {
+    if (entry.isFile) entry.file((f) => { files.push(f); res(); }, () => res());
+    else if (entry.isDirectory) {
+      const r = entry.createReader(); const todas = [];
+      const leer = () => r.readEntries(async (ents) => { if (!ents.length) { for (const x of todas) await leerEntrada(x); res(); } else { todas.push(...ents); leer(); } }, () => res());
+      leer();
+    } else res();
+  });
+  if (items.length && items[0].webkitGetAsEntry) { for (const it of items) { const en = it.webkitGetAsEntry(); if (en) await leerEntrada(en); } }
+  else files.push(...e.dataTransfer.files);
+  agregarArchivos(files);
+});
+
+async function agregarArchivos(files) {
+  files = files.filter((f) => /\.xlsx?$/i.test(f.name) && !f.name.startsWith('~$'));
+  if (!files.length) return;
+  const prog = $('#prog'); prog.style.display = 'block';
+  let i = 0;
+  for (const f of files.sort((a, b) => a.name.localeCompare(b.name))) {
+    i++; prog.firstElementChild.style.width = Math.round(i / files.length * 100) + '%';
+    setEstado('info', 'Leyendo ' + f.name + ' (' + i + ' de ' + files.length + ')...');
+    await new Promise((r) => setTimeout(r, 0));
+    const a = { id: ++idSeq, nombre: f.name, ruta: f.webkitRelativePath || f.name, tam: f.size, lastModified: f.lastModified, tipo: 'desconocido', estado: 'ok', detalle: '' };
+    try {
+      const buf = await f.arrayBuffer();
+      const wb = XLSX.read(buf, { type: 'array', cellDates: false });
+      a.tipo = Motor.detectarTipo(XLSX, wb);
+      if (a.tipo === 'ypf') { a.datos = { nombre: f.name, filas: Motor.leerYPF(XLSX, wb, f.name) }; a.detalle = a.datos.filas.length + ' tickets'; }
+      else if (a.tipo === 'satelital') { a.datos = Motor.leerSatelital(XLSX, wb, f.name); a.detalle = a.datos.dominio + ' · ' + (a.datos.n ? Motor.util.monthKey(a.datos.T[0]) : 'sin datos'); }
+      else if (a.tipo === 'form') { a.datos = Object.assign(Motor.leerForm(XLSX, wb, f.name), { lastModified: f.lastModified }); a.detalle = a.datos.filas.filter((r) => r && r[0] != null).length + ' respuestas'; }
+      else if (a.tipo === 'config') { const prev = S.cfg.cargasManuales; S.cfg = Motor.leerConfigExcel(XLSX, wb); S.cfg.cargasManuales = prev; guardarCfg(); a.detalle = 'configuración importada'; }
+      else { a.estado = 'err'; a.detalle = 'No se reconoce el formato'; }
+    } catch (err) { a.estado = 'err'; a.detalle = err.message || String(err); }
+    // si ya existe un archivo con el mismo nombre y tipo, se reemplaza
+    S.archivos = S.archivos.filter((x) => !(x.nombre === a.nombre && x.tipo === a.tipo));
+    S.archivos.push(a);
+  }
+  prog.style.display = 'none';
+  listarArchivos();
+  recalcular();
+}
+function listarArchivos() {
+  const grupos = { ypf: 'YPF', satelital: 'SAT', form: 'FORM' };
+  ['YPF', 'SAT', 'FORM', 'OTRO'].forEach((g) => { $('#lst' + g).innerHTML = ''; $('#cnt' + g).textContent = ''; });
+  const cuenta = {};
+  const formUsado = S.archivos.filter((a) => a.tipo === 'form' && a.estado === 'ok').sort((a, b) => b.lastModified - a.lastModified)[0];
+  for (const a of S.archivos.slice().sort((x, y) => x.nombre.localeCompare(y.nombre))) {
+    const g = grupos[a.tipo] || 'OTRO'; cuenta[g] = (cuenta[g] || 0) + 1;
+    const li = document.createElement('li'); if (a.estado === 'err') li.className = 'err';
+    let det = a.detalle;
+    li.innerHTML = '<span>' + esc(a.nombre) + '</span><span class="meta">' + esc(det) + ' <a href="#" data-q="' + a.id + '" title="Quitar">✕</a></span>';
+    $('#lst' + g).appendChild(li);
+  }
+  for (const g in cuenta) $('#cnt' + g).textContent = cuenta[g];
+  ['YPF', 'SAT', 'FORM', 'OTRO'].forEach((g) => { if (!cuenta[g]) $('#lst' + g).innerHTML = '<li class="empty">Sin archivos</li>'; });
+  $$('[data-q]').forEach((x) => x.onclick = (e) => { e.preventDefault(); S.archivos = S.archivos.filter((a) => a.id !== +x.dataset.q); listarArchivos(); recalcular(); });
+}
+function setEstado(tipo, msg) { $('#estado').innerHTML = msg ? '<div class="status ' + tipo + '">' + msg + '</div>' : ''; }
+
+// ---------------------------------------------------------------- cálculo
+function recalcular() {
+  const ok = S.archivos.filter((a) => a.estado === 'ok');
+  const ent = { ypf: ok.filter((a) => a.tipo === 'ypf').map((a) => a.datos), sat: ok.filter((a) => a.tipo === 'satelital').map((a) => a.datos), form: ok.filter((a) => a.tipo === 'form').map((a) => a.datos) };
+  if (!ent.ypf.length && !ent.sat.length) { S.res = null; setEstado('', ''); $('#btnExportar').disabled = true; renderTodo(); return; }
+  try {
+    const t0 = performance.now();
+    S.res = Motor.procesar(ent, S.cfg);
+    const seg = ((performance.now() - t0) / 1000).toFixed(1);
+    const errs = S.archivos.filter((a) => a.estado === 'err');
+    let msg = 'Listo: ' + S.res.meses.length + ' meses (' + S.res.meses.slice().reverse().map(fMes).join(', ') + '), ' + S.res.cargas.length + ' cargas, ' + S.res.alertas.length + ' alertas. Calculado en ' + seg + ' s.';
+    if (!ent.form.length) msg += ' Atención: no hay archivo del Form; las cargas figuran sin respuesta.';
+    setEstado(errs.length || S.res.errores.length ? 'err' : 'ok', msg + (errs.length ? '\n\nArchivos con problemas:\n' + errs.map((a) => '• ' + a.nombre + ': ' + a.detalle).join('\n') : '') + (S.res.errores.length ? '\n\n' + S.res.errores.join('\n') : ''));
+    if (!S.mes || !S.res.meses.includes(S.mes)) S.mes = S.res.meses[0];
+    $('#btnExportar').disabled = false;
+  } catch (err) { console.error(err); S.res = null; setEstado('err', 'Error al calcular: ' + (err.message || err)); }
+  renderTodo();
+}
+function renderTodo() {
+  llenarMeses();
+  const tab = ($('#tabs button.on') || {}).dataset.tab;
+  if (tab && tab !== 'datos') irA(tab);
+}
+function llenarMeses() {
+  const meses = S.res ? S.res.meses : [];
+  for (const id of ['#selMes', '#pMes']) {
+    const sel = $(id); const v = id === '#selMes' ? S.mes : (sel.value || S.mes);
+    sel.innerHTML = meses.map((m) => '<option value="' + m + '">' + fMes(m) + '</option>').join('');
+    if (meses.includes(v)) sel.value = v;
+  }
+  const am = $('#aMes'); const av = am.value || S.mes;
+  am.innerHTML = '<option value="">Todos los meses</option>' + meses.map((m) => '<option value="' + m + '">' + fMes(m) + '</option>').join('');
+  am.value = meses.includes(av) ? av : '';
+  const dm = $('#dMes'); const dv = dm.value === '' && dm.options.length ? '' : (dm.value || S.mes);
+  dm.innerHTML = '<option value="">Todos los meses</option>' + meses.map((m) => '<option value="' + m + '">' + fMes(m) + '</option>').join('');
+  dm.value = meses.includes(dv) ? dv : '';
+}
+$('#selMes').onchange = (e) => { S.mes = e.target.value; renderTablero(); };
+
+function vacio(msg) { return '<div class="card empty-state"><h3>Todavía no hay datos</h3><p>' + (msg || 'Cargá los archivos en la pestaña <b>1 · Datos</b>.') + '</p></div>'; }
+
+// ---------------------------------------------------------------- semáforos
+const PRM = (n) => { const v = S.cfg.parametros[n]; const d = Motor.PARAMETROS_DEFECTO[n]; if (v == null || v === '') return d; const x = typeof d === 'number' ? Number(String(v).replace(',', '.')) : v; return typeof d === 'number' && !isFinite(x) ? d : x; };
+const semE1 = (p) => (p == null ? null : p > 0.01 ? 'crit' : p >= 0.005 ? 'warn' : 'good');
+const semE2 = (p) => (p == null ? null : p > 0.005 ? 'crit' : p > 0 ? 'warn' : 'good');
+const evaluacion = (p1, p2) => {
+  if (p1 == null) return null;
+  if (p2 > 0.005 || p1 > 0.01) return ['crit', 'CRÍTICO'];
+  if (p2 > 0 || p1 >= 0.005) return ['warn', 'ATENCIÓN'];
+  return ['good', 'BIEN'];
+};
+const semCons = (c) => { if (c == null) return null; const r = Math.round(c * 10) / 10; return r <= PRM('Consumo verde hasta') ? 'good' : r <= PRM('Consumo amarillo hasta') ? 'warn' : 'crit'; };
+const pill = (cls, txt) => '<span class="pill s-' + cls + '">' + esc(txt) + '</span>';
+const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+// ---------------------------------------------------------------- datos del tablero
+function datosMes(mes) {
+  const R = S.res; const flota = R.flota;
+  const rm = R.resumen.filter((r) => r.Mes === mes);
+  const s = (arr, k) => arr.reduce((a, r) => a + (r[k] == null ? 0 : r[k]), 0);
+  const choferesDe = (dom) => {
+    const l = [...new Set(rm.filter((r) => r.Dominio === dom).map((r) => r.Chofer))];
+    if (l.length) return l.join(' / ');
+    const a = (S.cfg.asignaciones || []).find((x) => Motor.util.normDominio(x.Dominio) === dom && !x.Hasta);
+    return a ? a.Chofer : '';
+  };
+  // precio base
+  const pBaseProv = String(PRM('Provincia precio base')).toUpperCase(), pBaseProd = String(PRM('Producto precio base')).toUpperCase();
+  const pm = R.precios.filter((p) => p.Mes === mes && String(p.Producto).toUpperCase() === pBaseProd);
+  const pmProv = pm.filter((p) => p.Provincia === pBaseProv);
+  const wavg = (l) => { const L = s(l, 'Litros'); return L ? s(l, 'Importe YER') / L : null; };
+  const precioBase = wavg(pmProv) != null ? wavg(pmProv) : wavg(pm);
+  const camiones = flota.map((f) => {
+    const g = rm.filter((r) => r.Dominio === f.Dominio);
+    const km = s(g, 'Km recorridos'), e1 = s(g, 'Km exceso 1'), e2 = s(g, 'Km exceso 2');
+    const lit = s(g, 'Litros cargados'), imp = s(g, 'Importe YER'), lOK = s(g, 'Litros ciclos OK'), kOK = s(g, 'Km ciclos OK');
+    let cons = kOK > 0 ? lOK / kOK * 100 : null, origen = 'Del mes';
+    if (cons == null) {
+      const conInf = g.filter((r) => r['Consumo informado'] != null);
+      const u = conInf[conInf.length - 1];
+      cons = u ? u['Consumo informado'] : null;
+      origen = g.length ? (g[g.length - 1]['Origen consumo'] || 'Sin datos') : 'Sin datos';
+    }
+    const vm = g.map((r) => r['Velocidad maxima']).filter((x) => x != null);
+    const precioCamion = lit ? imp / lit : null;
+    const tanque = g.map((r) => r['Litros estimados en tanque al cierre']).filter((x) => x != null);
+    const kmDesde = g.map((r) => r['Km desde ultima carga al cierre']).filter((x) => x != null);
+    const litTanque = tanque.length ? Math.max(...tanque) : null;
+    return {
+      dom: f.Dominio, marca: f.Marca, anio: f.Anio, chofer: choferesDe(f.Dominio), km, n: s(g, 'Km normal'), e1, e2,
+      p1: km ? e1 / km : null, p2: km ? e2 / km : null, vmax: vm.length ? Math.max(...vm) : null,
+      lit, imp, lOK, kOK, cons, origen, tramos: s(g, 'Ciclos medidos'),
+      costoReal: kOK > 0 && precioCamion != null ? precioCamion * cons / 100 : null,
+      costoBase: cons != null && precioBase != null ? cons / 100 * precioBase : null,
+      cargas: s(g, 'Cargas'), litMes: s(g, 'Litros consumidos mes calendario'), litEst: s(g, 'Litros estimados mes calendario'),
+      kmDesde: kmDesde.length ? Math.max(...kmDesde) : null, litTanque,
+      valorTanque: litTanque == null ? null : litTanque * (precioCamion != null ? precioCamion : precioBase || 0),
+      dias: s(g, 'Dias con movimiento'), horasRal: s(g, 'Horas ralenti'), horasMov: s(g, 'Horas movimiento'),
+      cmin: Math.min(...g.map((r) => r['Consumo min ciclo']).filter((x) => x != null)), cmax: Math.max(...g.map((r) => r['Consumo max ciclo']).filter((x) => x != null)),
+      sinForm: s(g, 'Cargas sin Form'), tieneDatos: g.length > 0
+    };
+  });
+  camiones.forEach((c) => { if (!isFinite(c.cmin)) c.cmin = null; if (!isFinite(c.cmax)) c.cmax = null; });
+  const orden = (n) => (n === 'TALLER' || n === 'PARADO' ? 2 : n === 'SIN ASIGNAR' ? 3 : 1);
+  const nombres = [...new Set(rm.map((r) => r.Chofer))].sort((a, b) => orden(a) - orden(b) || a.localeCompare(b));
+  const choferes = nombres.map((ch) => {
+    const g = rm.filter((r) => r.Chofer === ch);
+    const km = s(g, 'Km recorridos'), e1 = s(g, 'Km exceso 1'), e2 = s(g, 'Km exceso 2');
+    const vm = g.map((r) => r['Velocidad maxima']).filter((x) => x != null);
+    const lOK = s(g, 'Litros ciclos OK'), kOK = s(g, 'Km ciclos OK');
+    return { ch, camiones: [...new Set(g.map((r) => r.Dominio))].join(' / '), dias: s(g, 'Dias con movimiento'), km, n: s(g, 'Km normal'), e1, e2, p1: km ? e1 / km : null, p2: km ? e2 / km : null, vmax: vm.length ? Math.max(...vm) : null, lOK, kOK, cons: kOK > 0 ? lOK / kOK * 100 : null, lit: s(g, 'Litros cargados') };
+  });
+  const tot = {
+    km: s(camiones, 'km'), n: s(camiones, 'n'), e1: s(camiones, 'e1'), e2: s(camiones, 'e2'), lit: s(camiones, 'lit'), imp: s(rm, 'Importe YER'), lOK: s(camiones, 'lOK'), kOK: s(camiones, 'kOK'),
+    tramos: s(camiones, 'tramos'), cargas: s(camiones, 'cargas'), litMes: s(camiones, 'litMes'), litEst: s(camiones, 'litEst'), litTanque: s(camiones, 'litTanque'), valorTanque: s(camiones, 'valorTanque'), dias: s(camiones, 'dias'), horasRal: s(camiones, 'horasRal'), horasMov: s(camiones, 'horasMov'), sinForm: s(camiones, 'sinForm')
+  };
+  tot.p1 = tot.km ? tot.e1 / tot.km : null; tot.p2 = tot.km ? tot.e2 / tot.km : null;
+  tot.cons = tot.kOK ? tot.lOK / tot.kOK * 100 : null;
+  tot.costoReal = tot.lit && tot.cons != null ? tot.imp / tot.lit * tot.cons / 100 : null;
+  tot.costoBase = tot.cons != null && precioBase != null ? tot.cons / 100 * precioBase : null;
+  const vms = camiones.map((c) => c.vmax).filter((x) => x != null); tot.vmax = vms.length ? Math.max(...vms) : null;
+  const al = R.alertas.filter((a) => a.Mes === mes);
+  // Km y excesos por chofer y camión: cada exceso queda con el chofer Y el camión con que lo hizo
+  const dmes = R.diario.filter((d) => d.Mes === mes);
+  const cruceM = new Map();
+  const cel = (ch, dom) => { const k = ch + '|' + dom; let c = cruceM.get(k); if (!c) { c = { ch, dom, km: 0, e1: 0, e2: 0, dias: 0, desde: null, hasta: null, vmax: null, ep1: 0, ep2: 0 }; cruceM.set(k, c); } return c; };
+  for (const d of dmes) {
+    const c = cel(d.Chofer, d.Dominio);
+    c.km += d.Km || 0; c.e1 += d['Km exceso 1'] || 0; c.e2 += d['Km exceso 2'] || 0;
+    if (d.Km > 0) { c.dias++; if (!c.desde || d.Fecha < c.desde) c.desde = d.Fecha; if (!c.hasta || d.Fecha > c.hasta) c.hasta = d.Fecha; }
+    if (d['Velocidad maxima'] != null && (c.vmax == null || d['Velocidad maxima'] > c.vmax)) c.vmax = d['Velocidad maxima'];
+  }
+  for (const e of R.excesos.filter((x) => x.Mes === mes)) { const c = cel(e.Chofer, e.Dominio); if (e.Tipo === 'Exceso 2') c.ep2++; else c.ep1++; }
+  const cruce = [...cruceM.values()].filter((c) => c.km > 0 || c.ep1 || c.ep2);
+  cruce.forEach((c) => { c.p1 = c.km ? c.e1 / c.km : null; c.p2 = c.km ? c.e2 / c.km : null; });
+  return { rm, camiones, choferes, tot, precioBase, pBaseProv, pBaseProd, al, cruce, ordenCh: orden };
+}
+
+// ---------------------------------------------------------------- TABLERO
+function renderTablero() {
+  const body = $('#tableroBody');
+  if (!S.res) { body.innerHTML = vacio(); $('#tabSub').textContent = ''; return; }
+  const mes = S.mes; const D = datosMes(mes);
+  $('#tabSub').textContent = 'Desempeño de camiones y choferes';
+  const altas = D.al.filter((a) => a.Severidad === 'Alta' && a['En tablero'] === 'SI').length;
+  const medias = D.al.filter((a) => a.Severidad === 'Media' && a['En tablero'] === 'SI').length;
+  const t = D.tot;
+  const nCh = D.choferes.filter((c) => c.km > 0 && !['TALLER', 'PARADO', 'SIN ASIGNAR'].includes(c.ch)).length;
+  let h = '<div class="hero"><div class="k">Reporte de combustible, km y velocidad</div><div class="t">' + fMes(mes) + '</div><div class="s">' + D.camiones.filter((c) => c.km > 0).length + ' camiones con movimiento · ' + nCh + ' choferes · ' + fN(t.km) + ' km</div></div>';
+  h += '<div class="kpis">' +
+    kpi('Km recorridos', fN(t.km), 'Según satelital') +
+    kpi('Litros cargados', fN(t.lit), 'YPF en Ruta' + (t.imp ? ' · ' + f$(t.imp) : '')) +
+    kpi('Consumo L/100 km', fN(t.cons, 1), 'Calculado sobre ' + fN(t.kOK) + ' km') +
+    kpi('Km en exceso de velocidad', fP(t.km ? (t.e1 + t.e2) / t.km : null), fN(t.e1 + t.e2, 1) + ' km · de ellos a +' + PRM('Velocidad exceso tipo 1 máxima') + ': ' + fN(t.e2, 1)) +
+    kpi('Alertas altas', fN(altas), 'Alertas medias: ' + fN(medias)) + '</div>';
+
+  // 1 · Velocidad por camión
+  const p85 = PRM('Velocidad normal máxima'), p90 = PRM('Velocidad exceso tipo 1 máxima');
+  const semCell = (v, sem) => '<td class="n ' + (sem ? 'c-' + sem : '') + '">' + fP(v) + '</td>';
+  const evCell = (p1, p2) => { const e = evaluacion(p1, p2); return '<td>' + (e ? pill(e[0], e[1]) : '') + '</td>'; };
+  h += '<div class="card"><h2><span class="num">1</span>Velocidad por camión</h2><p class="hint">Km según la velocidad del GPS. Evaluación: toma el peor de los dos semáforos.</p><div class="tbl-wrap"><table class="t"><thead><tr>' +
+    '<th>Dominio</th><th>Chofer</th><th>Marca</th><th class="n">Año</th><th class="n">Km totales</th><th class="n">Km 0-' + p85 + ' (normal)</th><th class="n">Km ' + (p85 + 1) + '-' + p90 + ' (exceso 1)</th><th class="n">Km +' + p90 + ' (exceso 2)</th><th class="n">% exceso 1</th><th class="n">% exceso 2</th><th class="n">Vel. máx</th><th>Evaluación</th><th class="n">% exceso total</th></tr></thead><tbody>';
+  for (const c of D.camiones) {
+    h += '<tr><td><b>' + esc(c.dom) + '</b></td><td>' + esc(c.chofer) + '</td><td>' + esc(c.marca || '') + '</td><td class="n">' + esc(c.anio || '') + '</td><td class="n">' + fN(c.km, 1) + '</td><td class="n">' + fN(c.n, 1) + '</td><td class="n">' + fN(c.e1, 1) + '</td><td class="n">' + fN(c.e2, 1) + '</td>' +
+      semCell(c.p1, semE1(c.p1)) + semCell(c.p2, semE2(c.p2)) + '<td class="n">' + fN(c.vmax) + '</td>' + evCell(c.p1, c.p2) + '<td class="n">' + fP(c.p1 == null ? null : c.p1 + c.p2) + '</td></tr>';
+  }
+  h += '<tr class="total"><td colspan="4">TOTAL FLOTA</td><td class="n">' + fN(t.km, 1) + '</td><td class="n">' + fN(t.n, 1) + '</td><td class="n">' + fN(t.e1, 1) + '</td><td class="n">' + fN(t.e2, 1) + '</td><td class="n">' + fP(t.p1) + '</td><td class="n">' + fP(t.p2) + '</td><td class="n">' + fN(t.vmax) + '</td><td></td><td class="n">' + fP(t.p1 == null ? null : t.p1 + t.p2) + '</td></tr></tbody></table></div>' +
+    '<p class="note">Semáforo % exceso 1: verde &lt; 0,5% · amarillo 0,5-1% · rojo &gt; 1%. % exceso 2: verde 0% · amarillo hasta 0,5% · rojo &gt; 0,5%. CRÍTICO si alguno está en rojo · ATENCIÓN si alguno está en amarillo · BIEN si los dos están en verde.</p></div>';
+
+  // 1b · Velocidad por chofer
+  h += '<div class="card"><h2><span class="num">1b</span>Velocidad por chofer</h2><p class="hint">El chofer sale de la tabla ASIGNACIONES (Configuración), según qué camión manejaba cada día.</p><div class="tbl-wrap"><table class="t"><thead><tr>' +
+    '<th>Chofer</th><th>Camión(es)</th><th class="n">Días con movimiento</th><th class="n">Km totales</th><th class="n">Km normal</th><th class="n">Km exceso 1</th><th class="n">Km exceso 2</th><th class="n">% exceso 1</th><th class="n">% exceso 2</th><th class="n">Vel. máx</th><th>Evaluación</th><th class="n">% exceso total</th></tr></thead><tbody>';
+  for (const c of D.choferes) {
+    const gris = c.ch === 'TALLER' || c.ch === 'SIN ASIGNAR' || c.ch === 'PARADO';
+    h += '<tr' + (gris ? ' class="grey"' : '') + '><td><b>' + esc(c.ch) + '</b></td><td>' + esc(c.camiones) + '</td><td class="n">' + fN(c.dias) + '</td><td class="n">' + fN(c.km, 1) + '</td><td class="n">' + fN(c.n, 1) + '</td><td class="n">' + fN(c.e1, 1) + '</td><td class="n">' + fN(c.e2, 1) + '</td>' +
+      semCell(c.p1, semE1(c.p1)) + semCell(c.p2, semE2(c.p2)) + '<td class="n">' + fN(c.vmax) + '</td>' + evCell(c.p1, c.p2) + '<td class="n">' + fP(c.p1 == null ? null : c.p1 + c.p2) + '</td></tr>';
+  }
+  h += '<tr class="total"><td colspan="3">TOTAL FLOTA</td><td class="n">' + fN(t.km, 1) + '</td><td class="n">' + fN(t.n, 1) + '</td><td class="n">' + fN(t.e1, 1) + '</td><td class="n">' + fN(t.e2, 1) + '</td><td class="n">' + fP(t.p1) + '</td><td class="n">' + fP(t.p2) + '</td><td class="n">' + fN(t.vmax) + '</td><td></td><td class="n">' + fP(t.p1 == null ? null : t.p1 + t.p2) + '</td></tr></tbody></table></div></div>';
+
+  // 1c · Km y excesos por chofer y camión
+  h += '<div class="card" id="card1c">' + tabla1c(D, mes) + '</div>';
+
+  // 2 · Combustible y consumo
+  const consCell = (c) => { const sem = c.origen === 'Del mes' ? semCons(c.cons) : null; return '<td class="n ' + (sem ? 'c-' + sem : '') + (c.origen !== 'Del mes' && c.cons != null ? ' grey' : '') + '">' + fN(c.cons, 1) + '</td>'; };
+  h += '<div class="card"><h2><span class="num">2</span>Combustible y consumo</h2><p class="hint">Consumo = litros de los tramos entre llenados ÷ km GPS de esos tramos. Cada tramo se evalúa en el mes en que cierra; las cargas parciales suman sus litros al tramo siguiente. Solo YPF y GPS.</p><div class="tbl-wrap"><table class="t"><thead><tr>' +
+    '<th>Dominio</th><th>Chofer</th><th class="n">Litros cargados</th><th class="n">Litros medidos para consumo</th><th class="n">Km medidos</th><th class="n">Consumo L/100km</th><th>Origen del consumo</th><th class="n">Tramos medidos</th><th class="n">Costo real por km</th><th class="n">Costo por km (precio base)</th><th class="n">Cargas del mes</th><th class="n">Km del mes</th><th class="n">Litros consumidos en el mes</th><th class="n">De ellos estimados</th><th class="n">Km desde la última carga</th><th class="n">Litros en tanque al cierre</th><th class="n">Valor en tanque</th></tr></thead><tbody>';
+  for (const c of D.camiones) {
+    h += '<tr><td><b>' + esc(c.dom) + '</b></td><td>' + esc(c.chofer) + '</td><td class="n">' + fN(c.lit, 2) + '</td><td class="n">' + fN(c.lOK, 1) + '</td><td class="n">' + fN(c.kOK, 1) + '</td>' + consCell(c) + '<td' + (c.origen !== 'Del mes' ? ' class="grey"' : '') + '>' + esc(c.origen) + '</td><td class="n">' + fN(c.tramos) + '</td>' +
+      '<td class="n">' + f$(c.costoReal, 2) + '</td><td class="n">' + f$(c.costoBase, 2) + '</td><td class="n">' + fN(c.cargas) + '</td><td class="n">' + fN(c.km, 1) + '</td><td class="n">' + fN(c.litMes, 1) + '</td><td class="n">' + fN(c.litEst, 1) + '</td><td class="n">' + fN(c.kmDesde, 1) + '</td><td class="n">' + fN(c.litTanque) + '</td><td class="n">' + f$(c.valorTanque) + '</td></tr>';
+  }
+  h += '<tr class="total"><td colspan="2">TOTAL FLOTA</td><td class="n">' + fN(t.lit, 2) + '</td><td class="n">' + fN(t.lOK, 1) + '</td><td class="n">' + fN(t.kOK, 1) + '</td><td class="n">' + fN(t.cons, 1) + '</td><td></td><td class="n">' + fN(t.tramos) + '</td><td class="n">' + f$(t.costoReal, 2) + '</td><td class="n">' + f$(t.costoBase, 2) + '</td><td class="n">' + fN(t.cargas) + '</td><td class="n">' + fN(t.km, 1) + '</td><td class="n">' + fN(t.litMes, 1) + '</td><td class="n">' + fN(t.litEst, 1) + '</td><td></td><td class="n">' + fN(t.litTanque) + '</td><td class="n">' + f$(t.valorTanque) + '</td></tr></tbody></table></div>' +
+    '<p class="note">Precio base para comparar: <b>' + esc(D.pBaseProv + ' · ' + D.pBaseProd) + '</b> = ' + f$(D.precioBase, 2) + ' por litro (mismo precio para todos, así la comparación refleja solo el consumo). Si el camión no cerró ningún tramo en el mes, se muestra en gris su último consumo medido. Semáforo de consumo: verde hasta ' + fN(PRM('Consumo verde hasta'), 1) + ' · amarillo hasta ' + fN(PRM('Consumo amarillo hasta'), 1) + ' · rojo por encima. Litros en tanque: supone el tanque lleno en el último llenado (capacidad en Configuración → Flota).</p></div>';
+
+  // 2b · Consumo por chofer y camión
+  h += '<div class="card" id="card2b">' + tabla2b(mes) + '</div>';
+
+  // 3 · Gráficos
+  h += '<div class="grid2"><div class="card"><h2><span class="num">3</span>% de km en exceso por chofer</h2><div class="chart-box"><canvas id="chExc"></canvas></div><div class="legend"><span style="--c:var(--series-1)">Exceso 1 (' + (p85 + 1) + '-' + p90 + ')</span><span style="--c:var(--series-2)">Exceso 2 (+' + p90 + ')</span></div></div>' +
+    '<div class="card"><h2>Consumo real por camión (L/100 km)</h2><div class="chart-box"><canvas id="chCons"></canvas></div><div class="legend"><span style="--c:var(--good)">Verde</span><span style="--c:var(--warn)">Amarillo</span><span style="--c:var(--crit)">Rojo</span><span style="--c:var(--text-3)">Último medido (sin tramos en el mes)</span></div></div></div>';
+
+  // 4 · Alertas y 5 · Observaciones
+  const cfgA = (S.cfg.configAlertas || []).filter((c) => String(c.Mostrar).toUpperCase() === 'SI').sort((a, b) => (+a.Orden || 99) - (+b.Orden || 99));
+  h += '<div class="grid2"><div class="card"><h2><span class="num">4</span>Alertas del mes</h2><p class="hint">Se muestran los tipos marcados "SI" en Configuración → Alertas. Detalle en la pestaña Alertas.</p><div class="tbl-wrap"><table class="t"><thead><tr><th>Tipo</th><th>Prioridad</th><th class="n">Cant.</th></tr></thead><tbody>';
+  if (!cfgA.length) h += '<tr><td colspan="3" class="grey">Ningún tipo de alerta marcado para el tablero</td></tr>';
+  for (const c of cfgA) {
+    const n = D.al.filter((a) => a.Tipo === c.Tipo).length;
+    h += '<tr><td><a href="#" data-alerta="' + esc(c.Tipo) + '">' + esc(c.Tipo) + '</a></td><td class="sev-' + esc(c.Prioridad) + '">' + esc(c.Prioridad) + '</td><td class="n"><b>' + n + '</b></td></tr>';
+  }
+  h += '</tbody></table></div></div><div class="card obs-list"><h2><span class="num">5</span>Observaciones del mes</h2><p class="hint">Se cargan en Configuración → Observaciones.</p><div class="tbl-wrap"><table class="t"><thead><tr><th>Dominio</th><th>Observación</th></tr></thead><tbody>';
+  const obs = (S.cfg.observaciones || []).filter((o) => o.Mes === mes);
+  if (!obs.length) h += '<tr><td colspan="2" class="grey">Sin observaciones para este mes</td></tr>';
+  for (const o of obs) h += '<tr><td><b>' + esc(o.Dominio) + '</b></td><td class="wrap">' + linkify(o.Observacion) + '</td></tr>';
+  h += '</tbody></table></div></div></div>';
+  body.innerHTML = h;
+  $$('[data-alerta]', body).forEach((a) => a.onclick = (e) => { e.preventDefault(); $('#aMes').value = mes; $('#aTipo').value = a.dataset.alerta; irA('alertas'); });
+  graficosTablero(D);
+  activar1c(D, mes);
+  activar2b(mes);
+}
+function tabla1c(D, mes) {
+  const porCh = S.agrupar !== 'camion';
+  const p85 = PRM('Velocidad normal máxima'), p90 = PRM('Velocidad exceso tipo 1 máxima');
+  let h = '<div class="toolbar" style="margin-bottom:4px"><h2 style="margin:0"><span class="num">1c</span>Km y excesos por chofer y camión</h2><span class="grow"></span>' +
+    '<div class="subtabs" style="margin:0"><button data-agr="chofer" class="' + (porCh ? 'on' : '') + '">Agrupar por chofer</button><button data-agr="camion" class="' + (!porCh ? 'on' : '') + '">Agrupar por camión</button></div></div>' +
+    '<p class="hint">Cada km y cada exceso queda asignado al chofer <b>y</b> al camión con que se hizo (según ASIGNACIONES), así se puede ver si un exceso es del chofer o del camión que le tocó. Episodios: tramos continuos por encima de ' + p85 + ' km/h (exceso 2 si superó ' + p90 + '). "Ver" abre el detalle de cada episodio con hora y mapa.</p>';
+  if (!D.cruce.length) return h + '<p class="grey">Sin km en el mes.</p>';
+  const g1 = porCh ? 'ch' : 'dom', g2 = porCh ? 'dom' : 'ch';
+  const ordG = (a, b) => porCh ? (D.ordenCh(a) - D.ordenCh(b) || a.localeCompare(b)) : a.localeCompare(b);
+  const grupos = [...new Set(D.cruce.map((c) => c[g1]))].sort(ordG);
+  const semCell = (v, sem) => '<td class="n ' + (sem ? 'c-' + sem : '') + '">' + fP(v) + '</td>';
+  const evCell = (p1, p2) => { const e = evaluacion(p1, p2); return '<td>' + (e ? pill(e[0], e[1]) : '') + '</td>'; };
+  const fila = (c, cls, etq1, etq2, per, link) => '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + etq1 + '</td><td>' + etq2 + '</td><td>' + per + '</td><td class="n">' + fN(c.dias) + '</td><td class="n">' + fN(c.km, 1) + '</td><td class="n">' + fN(c.e1, 1) + '</td><td class="n">' + fN(c.e2, 1) + '</td>' +
+    semCell(c.p1, semE1(c.p1)) + semCell(c.p2, semE2(c.p2)) + '<td class="n">' + fN(c.vmax) + '</td><td class="n">' + (c.ep1 + c.ep2 ? fN(c.ep1) + ' / ' + fN(c.ep2) : '-') + '</td>' + evCell(c.p1, c.p2) + '<td>' + (link || '') + '</td></tr>';
+  h += '<div class="tbl-wrap"><table class="t"><thead><tr><th>' + (porCh ? 'Chofer' : 'Camión') + '</th><th>' + (porCh ? 'Camión' : 'Chofer') + '</th><th>Período</th><th class="n">Días</th><th class="n">Km</th><th class="n">Km exceso 1</th><th class="n">Km exceso 2</th><th class="n">% exceso 1</th><th class="n">% exceso 2</th><th class="n">Vel. máx</th><th class="n">Episodios (exc.1 / exc.2)</th><th>Evaluación</th><th></th></tr></thead><tbody>';
+  for (const g of grupos) {
+    const items = D.cruce.filter((c) => c[g1] === g).sort((a, b) => ordG(a[g2], b[g2]));
+    const gris = (x) => ['TALLER', 'PARADO', 'SIN ASIGNAR'].includes(x);
+    items.forEach((c, i) => {
+      const per = c.desde ? fD(c.desde).slice(0, 5) + (c.desde !== c.hasta ? ' al ' + fD(c.hasta).slice(0, 5) : '') : '-';
+      const link = c.ep1 + c.ep2 ? '<a href="#" data-exc="' + esc(c.ch + '|' + c.dom) + '">Ver</a>' : '';
+      h += fila(c, gris(c.ch) ? 'grey' : '', i === 0 ? '<b>' + esc(g) + '</b>' : '', esc(c[g2]), per, link);
+    });
+    if (items.length > 1) {
+      const t = items.reduce((a, c) => ({ dias: a.dias + c.dias, km: a.km + c.km, e1: a.e1 + c.e1, e2: a.e2 + c.e2, ep1: a.ep1 + c.ep1, ep2: a.ep2 + c.ep2, vmax: Math.max(a.vmax == null ? -1 : a.vmax, c.vmax == null ? -1 : c.vmax) }), { dias: 0, km: 0, e1: 0, e2: 0, ep1: 0, ep2: 0, vmax: null });
+      t.p1 = t.km ? t.e1 / t.km : null; t.p2 = t.km ? t.e2 / t.km : null; if (t.vmax < 0) t.vmax = null;
+      h += fila(t, 'total', '', 'Total ' + esc(g), '', '');
+    }
+  }
+  return h + '</tbody></table></div><p class="note">Ejemplo de lectura: si un chofer tiene excesos solo con un camión y no con otro, conviene revisar ese camión (limitador, velocímetro) antes de atribuírselo al chofer.</p>';
+}
+function tabla2b(mes) {
+  const anio = S.per2b === 'anio', porCamion = S.agr2b !== 'chofer';
+  const filas = S.res.resumen.filter((r) => anio ? (r.Mes.slice(0, 4) === mes.slice(0, 4) && r.Mes <= mes) : r.Mes === mes);
+  const acum = new Map(), porDom = new Map();
+  for (const r of filas) {
+    const k = r.Chofer + '|' + r.Dominio;
+    const a = acum.get(k) || { ch: r.Chofer, dom: r.Dominio, km: 0, K: 0, L: 0, tr: 0, meses: new Set() };
+    a.km += r['Km recorridos'] || 0; a.K += r['Km ciclos OK'] || 0; a.L += r['Litros ciclos OK'] || 0; a.tr += r['Ciclos medidos'] || 0; if (r['Km recorridos']) a.meses.add(r.Mes);
+    acum.set(k, a);
+    const d = porDom.get(r.Dominio) || { K: 0, L: 0 }; d.K += r['Km ciclos OK'] || 0; d.L += r['Litros ciclos OK'] || 0; porDom.set(r.Dominio, d);
+  }
+  const lista = [...acum.values()].filter((a) => a.km > 0 || a.K > 0);
+  lista.forEach((a) => { a.cons = a.K > 0 ? a.L / a.K * 100 : null; const d = porDom.get(a.dom); a.ref = d && d.K > 0 ? d.L / d.K * 100 : null; a.dif = a.cons != null && a.ref != null ? a.cons - a.ref : null; });
+  const minKm = 1000;
+  let h = '<div class="toolbar" style="margin-bottom:4px"><h2 style="margin:0"><span class="num">2b</span>Consumo por chofer y camión</h2><span class="grow"></span>' +
+    '<div class="subtabs" style="margin:0"><button data-p2b="mes" class="' + (!anio ? 'on' : '') + '">' + esc(fMes(mes)) + '</button><button data-p2b="anio" class="' + (anio ? 'on' : '') + '">Acumulado ' + mes.slice(0, 4) + ' (hasta ' + esc(fMes(mes)) + ')</button></div>' +
+    '<div class="subtabs" style="margin:0"><button data-a2b="camion" class="' + (porCamion ? 'on' : '') + '">Agrupar por camión</button><button data-a2b="chofer" class="' + (!porCamion ? 'on' : '') + '">Agrupar por chofer</button></div></div>' +
+    '<p class="hint">Quién hace rendir más o menos cada camión. Cada tramo entre llenados se reparte entre los choferes según los km que hizo cada uno. <b>Diferencia</b> = consumo del chofer menos el promedio de ese camión en el mismo período: negativa (verde) = gasta menos que el promedio, positiva (rojo) = gasta más. Con menos de ' + fN(minKm) + ' km medidos el dato es poco representativo y se muestra en gris.</p>';
+  if (!lista.length) return h + '<p class="grey">Sin datos de consumo en el período.</p>';
+  const g1 = porCamion ? 'dom' : 'ch', g2 = porCamion ? 'ch' : 'dom';
+  const ordCh = (a, b) => { const o = (n) => (['TALLER', 'PARADO'].includes(n) ? 2 : n === 'SIN ASIGNAR' ? 3 : 1); return o(a) - o(b) || a.localeCompare(b); };
+  const grupos = [...new Set(lista.map((a) => a[g1]))].sort(porCamion ? (a, b) => a.localeCompare(b) : ordCh);
+  const difCell = (a) => { if (a.dif == null) return '<td class="n">-</td>'; const poco = a.K < minKm; const cls = poco ? 'grey' : Math.abs(a.dif) < 0.3 ? '' : a.dif < 0 ? 'c-good' : 'c-crit'; return '<td class="n ' + cls + '">' + (a.dif > 0 ? '+' : '') + fN(a.dif, 1) + '</td>'; };
+  const consCell = (a) => { const poco = a.K < minKm; const sem = poco ? null : semCons(a.cons); return '<td class="n ' + (sem ? 'c-' + sem : '') + (poco && a.cons != null ? ' grey' : '') + '">' + fN(a.cons, 1) + '</td>'; };
+  h += '<div class="tbl-wrap"><table class="t"><thead><tr><th>' + (porCamion ? 'Camión' : 'Chofer') + '</th><th>' + (porCamion ? 'Chofer' : 'Camión') + '</th>' + (anio ? '<th class="n">Meses</th>' : '') + '<th class="n">Km recorridos</th><th class="n">Km medidos</th><th class="n">Litros medidos</th><th class="n">Consumo L/100km</th><th class="n">Promedio del camión</th><th class="n">Diferencia vs. camión</th><th class="n">Tramos</th><th></th></tr></thead><tbody>';
+  for (const g of grupos) {
+    const items = lista.filter((a) => a[g1] === g).sort((a, b) => porCamion ? ((a.cons == null) - (b.cons == null) || (a.cons || 0) - (b.cons || 0)) : a.dom.localeCompare(b.dom));
+    items.forEach((a, i) => {
+      const gris = ['TALLER', 'PARADO', 'SIN ASIGNAR'].includes(a.ch);
+      h += '<tr' + (gris ? ' class="grey"' : '') + '><td>' + (i === 0 ? '<b>' + esc(g) + '</b>' : '') + '</td><td>' + esc(a[g2]) + '</td>' + (anio ? '<td class="n">' + a.meses.size + '</td>' : '') + '<td class="n">' + fN(a.km, 1) + '</td><td class="n">' + fN(a.K, 1) + '</td><td class="n">' + fN(a.L, 1) + '</td>' + consCell(a) + '<td class="n">' + fN(a.ref, 1) + '</td>' + difCell(a) + '<td class="n">' + fN(a.tr) + '</td><td>' + (a.K > 0 ? '<a href="#" data-tramos="' + esc(a.ch + '|' + a.dom) + '">Ver tramos</a>' : '') + '</td></tr>';
+    });
+  }
+  return h + '</tbody></table></div><p class="note">Ojo al comparar: el consumo también depende de la ruta, la carga (lleno/vacío) y el estado del camión. La comparación más justa es entre choferes del <b>mismo camión</b> y con varios tramos medidos; el acumulado del año ayuda a juntar más datos. "Ver tramos" muestra cada tramo con sus fechas, litros y km.</p>';
+}
+function activar2b(mes) {
+  const card = $('#card2b'); if (!card) return;
+  const re = () => { card.innerHTML = tabla2b(mes); activar2b(mes); };
+  $$('[data-a2b]', card).forEach((b) => b.onclick = () => { S.agr2b = b.dataset.a2b; re(); });
+  $$('[data-p2b]', card).forEach((b) => b.onclick = () => { S.per2b = b.dataset.p2b; re(); });
+  $$('[data-tramos]', card).forEach((a) => a.onclick = (e) => { e.preventDefault(); const [ch, dom] = a.dataset.tramos.split('|'); S.detalle = 'cargas'; dSort = { k: null, dir: 1 }; irA('detalle'); $('#dMes').value = S.per2b === 'anio' ? '' : mes; $('#dBuscar').value = ch + ' ' + dom; renderDetalle(); });
+}
+function activar1c(D, mes) {
+  const card = $('#card1c'); if (!card) return;
+  $$('[data-agr]', card).forEach((b) => b.onclick = () => { S.agrupar = b.dataset.agr; card.innerHTML = tabla1c(D, mes); activar1c(D, mes); });
+  $$('[data-exc]', card).forEach((a) => a.onclick = (e) => { e.preventDefault(); const [ch, dom] = a.dataset.exc.split('|'); S.detalle = 'excesos'; dSort = { k: null, dir: 1 }; irA('detalle'); $('#dMes').value = mes; $('#dBuscar').value = ch + ' ' + dom; renderDetalle(); });
+}
+function kpi(lbl, val, det) { return '<div class="kpi"><div class="lbl">' + esc(lbl) + '</div><div class="val">' + val + '</div><div class="det">' + esc(det) + '</div></div>'; }
+
+function chartBase() {
+  const txt = cssVar('--text-2'), grid = cssVar('--border');
+  return { responsive: true, maintainAspectRatio: false, animation: false, plugins: { legend: { display: false }, tooltip: { mode: 'index', intersect: false } },
+    scales: { x: { grid: { display: false }, ticks: { color: txt } }, y: { beginAtZero: true, grid: { color: grid }, border: { display: false }, ticks: { color: txt } } } };
+}
+function nuevoChart(id, conf) { if (S.charts[id]) S.charts[id].destroy(); const el = document.getElementById(id); if (!el || typeof Chart === 'undefined') return; S.charts[id] = new Chart(el, conf); }
+function graficosTablero(D) {
+  const lbl = D.camiones.map((c) => c.dom);
+  const chs = D.choferes.filter((c) => c.km > 0);
+  const o1 = chartBase(); o1.scales.x.stacked = true; o1.scales.y.stacked = true; o1.scales.y.ticks.callback = (v) => F[1].format(v) + '%';
+  o1.plugins.tooltip.callbacks = { label: (ctx) => ctx.dataset.label + ': ' + F[2].format(ctx.raw) + '%' };
+  o1.plugins.tooltip.callbacks.afterBody = (items) => { const c = chs[items[0].dataIndex]; return c ? 'Camión(es): ' + c.camiones + '\nKm: ' + F[0].format(c.km) : ''; };
+  nuevoChart('chExc', { type: 'bar', data: { labels: chs.map((c) => c.ch), datasets: [
+    { label: 'Exceso 1', data: chs.map((c) => c.p1 == null ? 0 : c.p1 * 100), backgroundColor: cssVar('--series-1'), borderRadius: 4, borderSkipped: 'bottom', maxBarThickness: 46, borderColor: cssVar('--surface'), borderWidth: { top: 2 } },
+    { label: 'Exceso 2', data: chs.map((c) => c.p2 == null ? 0 : c.p2 * 100), backgroundColor: cssVar('--series-2'), borderRadius: 4, borderSkipped: 'bottom', maxBarThickness: 46 }] }, options: o1 });
+  const o2 = chartBase(); o2.plugins.tooltip = { callbacks: { label: (ctx) => { const c = D.camiones[ctx.dataIndex]; return c.cons == null ? 'Sin datos' : F[1].format(c.cons) + ' L/100 km · ' + c.origen; } } };
+  const vals = D.camiones.map((c) => c.cons == null ? null : Math.round(c.cons * 10) / 10);
+  o2.scales.y.suggestedMax = Math.ceil(Math.max(...vals.filter((v) => v != null), PRM('Consumo amarillo hasta')) * 1.1);
+  nuevoChart('chCons', { type: 'bar', data: { labels: lbl, datasets: [{ label: 'Consumo', data: vals, borderRadius: 4, maxBarThickness: 46,
+    backgroundColor: D.camiones.map((c) => c.origen !== 'Del mes' ? cssVar('--text-3') : cssVar('--' + ({ good: 'good', warn: 'warn', crit: 'crit' }[semCons(c.cons)] || 'text-3'))) }] }, options: o2,
+    plugins: [{ id: 'etq', afterDatasetsDraw(ch) { const ctx = ch.ctx; ctx.save(); ctx.fillStyle = cssVar('--text'); ctx.font = '600 12px Inter, sans-serif'; ctx.textAlign = 'center';
+      ch.getDatasetMeta(0).data.forEach((b, i) => { if (vals[i] != null) ctx.fillText(F[1].format(vals[i]), b.x, b.y - 6); }); ctx.restore(); } }] });
+}
+
+// ---------------------------------------------------------------- PRECIOS
+function renderPrecios() {
+  const body = $('#preciosBody');
+  if (!S.res) { body.innerHTML = vacio(); $('#pProv').innerHTML = ''; return; }
+  const mes = $('#pMes').value || S.mes, quin = $('#pQuin').value;
+  const delMes = S.res.precios.filter((p) => p.Mes === mes && (!quin || p.Quincena === quin));
+  const provs = [...new Set(delMes.map((p) => p.Provincia))].sort();
+  const box = $('#pProv');
+  const marcadas = new Set($$('input:checked', box).map((x) => x.value));
+  const habia = box.dataset.mes === mes;
+  box.dataset.mes = mes;
+  box.innerHTML = '<span class="small"><b>Provincia</b></span>' + provs.map((p) => '<label><input type="checkbox" value="' + esc(p) + '"' + (!habia || marcadas.has(p) ? ' checked' : '') + '>' + esc(p) + '</label>').join('');
+  $$('input', box).forEach((x) => x.onchange = renderPrecios);
+  const sel = new Set($$('input:checked', box).map((x) => x.value));
+  const P0 = delMes.filter((p) => sel.has(p.Provincia));
+  const s = (l, k) => l.reduce((a, r) => a + (r[k] || 0), 0);
+  const L = s(P0, 'Litros'), IY = s(P0, 'Importe YER'), IP = s(P0, 'Importe PVP');
+  let h = '<div class="kpis">' + kpi('Litros cargados', fN(L), 'Cargas (tickets): ' + fN(s(P0, 'Cargas'))) + kpi('Gasto combustible', f$(IY), 'Importe YER total') +
+    kpi('Precio promedio $/L', f$(L ? IY / L : null, 2), 'Ponderado por litros') + kpi('Ahorro convenio', fP(IP ? 1 - IY / IP : null, 1), f$(IP - IY) + ' vs. precio de surtidor') + '</div>';
+  const prods = [...new Set(P0.map((p) => p.Producto))].sort();
+  const pond = (l) => { const x = s(l, 'Litros'); return x ? s(l, 'Importe YER') / x : null; };
+  h += '<div class="card"><h2>Precio $/L por zona y producto</h2><p class="hint">Precio YER ponderado por litros. Sin dato si no hubo cargas de ese producto en la zona.</p><div class="tbl-wrap"><table class="t"><thead><tr><th>Provincia / Localidad</th>' + prods.map((p) => '<th class="n">' + esc(p) + '</th>').join('') + '<th class="n">Litros</th><th class="n">Cargas</th></tr></thead><tbody>';
+  for (const pv of provs.filter((p) => sel.has(p))) {
+    const gp = P0.filter((p) => p.Provincia === pv);
+    h += '<tr class="prov-row"><td>' + esc(pv) + '</td>' + prods.map((pr) => '<td class="n">' + f$(pond(gp.filter((x) => x.Producto === pr)), 2).replace('-', 'S/D') + '</td>').join('') + '<td class="n">' + fN(s(gp, 'Litros')) + '</td><td class="n">' + fN(s(gp, 'Cargas')) + '</td></tr>';
+    for (const lc of [...new Set(gp.map((p) => p.Localidad))].sort()) {
+      const gl = gp.filter((p) => p.Localidad === lc);
+      h += '<tr class="loc-row"><td>' + esc(lc) + '</td>' + prods.map((pr) => { const v = pond(gl.filter((x) => x.Producto === pr)); return '<td class="n' + (v == null ? ' grey' : '') + '">' + (v == null ? 'S/D' : f$(v, 2)) + '</td>'; }).join('') + '<td class="n">' + fN(s(gl, 'Litros')) + '</td><td class="n">' + fN(s(gl, 'Cargas')) + '</td></tr>';
+    }
+  }
+  h += '<tr class="total"><td>TOTAL</td>' + prods.map((pr) => '<td class="n">' + f$(pond(P0.filter((x) => x.Producto === pr)), 2) + '</td>').join('') + '<td class="n">' + fN(L) + '</td><td class="n">' + fN(s(P0, 'Cargas')) + '</td></tr></tbody></table></div></div>';
+  h += '<div class="card"><h2>Precio promedio por provincia</h2><p class="hint">Precio YER ponderado por litros ($/L). El eje no empieza en cero para que se vean las diferencias entre zonas.</p><div class="chart-box"><canvas id="chPrec"></canvas></div><div class="legend">' + prods.slice(0, 2).map((p, i) => '<span style="--c:var(--series-' + (i + 1) + ')">' + esc(p) + '</span>').join('') + '</div>' + (prods.length > 2 ? '<p class="note">El gráfico muestra los dos productos principales; el resto está en la tabla.</p>' : '') + '</div>';
+  body.innerHTML = h;
+  const pvSel = provs.filter((p) => sel.has(p));
+  const o = chartBase(); o.scales.y.beginAtZero = false; o.scales.y.ticks.callback = (v) => '$ ' + F[0].format(v);
+  o.plugins.tooltip.callbacks = { label: (ctx) => ctx.dataset.label + ': ' + (ctx.raw == null ? 'S/D' : '$ ' + F[2].format(ctx.raw)) };
+  o.scales.x.offset = true; o.scales.x.grid = { display: true, color: cssVar('--border') };
+  nuevoChart('chPrec', { type: 'line', data: { labels: pvSel, datasets: prods.slice(0, 2).map((pr, i) => ({ label: pr, data: pvSel.map((pv) => pond(P0.filter((x) => x.Provincia === pv && x.Producto === pr))), showLine: false, pointRadius: 8, pointHoverRadius: 10, pointBackgroundColor: cssVar('--series-' + (i + 1)), pointBorderColor: cssVar('--surface'), pointBorderWidth: 2 })) }, options: o });
+}
+$('#pMes').onchange = renderPrecios; $('#pQuin').onchange = renderPrecios;
+
+// ---------------------------------------------------------------- INFO ADICIONAL
+function renderInfo() {
+  const body = $('#infoBody');
+  if (!S.res) { body.innerHTML = vacio(); return; }
+  $('#infoMes').textContent = fMes(S.mes);
+  const D = datosMes(S.mes);
+  let h = '<div class="card"><h2>Ralentí, actividad y detalle del consumo</h2><div class="tbl-wrap"><table class="t"><thead><tr><th>Dominio</th><th>Chofer</th><th class="n">Días con movimiento</th><th class="n">Horas en movimiento</th><th class="n">Horas en ralentí</th><th class="n">% ralentí</th><th class="n">Consumo mín. entre cargas</th><th class="n">Consumo máx. entre cargas</th><th class="n">Cargas sin Form</th><th>Origen del consumo</th></tr></thead><tbody>';
+  for (const c of D.camiones) {
+    const pr = c.horasRal + c.horasMov ? c.horasRal / (c.horasRal + c.horasMov) : null;
+    h += '<tr><td><b>' + esc(c.dom) + '</b></td><td>' + esc(c.chofer) + '</td><td class="n">' + fN(c.dias) + '</td><td class="n">' + fN(c.horasMov, 1) + '</td><td class="n">' + fN(c.horasRal, 1) + '</td><td class="n">' + fP(pr, 1) + '</td><td class="n">' + fN(c.cmin, 2) + '</td><td class="n">' + fN(c.cmax, 2) + '</td><td class="n">' + fN(c.sinForm) + '</td><td>' + esc(c.origen) + '</td></tr>';
+  }
+  const t = D.tot;
+  h += '<tr class="total"><td colspan="2">TOTAL FLOTA</td><td class="n">' + fN(t.dias) + '</td><td class="n">' + fN(t.horasMov, 1) + '</td><td class="n">' + fN(t.horasRal, 1) + '</td><td class="n">' + fP(t.horasRal + t.horasMov ? t.horasRal / (t.horasRal + t.horasMov) : null, 1) + '</td><td></td><td></td><td class="n">' + fN(t.sinForm) + '</td><td></td></tr></tbody></table></div>' +
+    '<p class="note">Ralentí: horas con el motor encendido y el camión detenido (incluye esperas de carga y descarga). Un camión en ralentí consume combustible sin sumar km.<br>Consumo mín./máx.: el tramo entre dos llenados de menor y de mayor consumo del mes. Cargas sin Form: cargas de YPF para las que el chofer no completó el Form.</p></div>';
+  body.innerHTML = h;
+}
+
+// ---------------------------------------------------------------- ALERTAS
+function renderAlertas() {
+  const wrap = $('#aTabla');
+  if (!S.res) { wrap.innerHTML = vacio(); return; }
+  const tipos = [...new Set(S.res.alertas.map((a) => a.Tipo))].sort();
+  const doms = [...new Set(S.res.alertas.map((a) => a.Dominio).filter(Boolean))].sort();
+  const keep = (sel, opts, first) => { const v = sel.value; sel.innerHTML = '<option value="">' + first + '</option>' + opts.map((o) => '<option>' + esc(o) + '</option>').join(''); if (opts.includes(v)) sel.value = v; };
+  keep($('#aTipo'), tipos, 'Todos los tipos'); keep($('#aDom'), doms, 'Todos los camiones');
+  const m = $('#aMes').value, sv = $('#aSev').value, tp = $('#aTipo').value, dm = $('#aDom').value;
+  const l = S.res.alertas.filter((a) => (!m || a.Mes === m) && (!sv || a.Severidad === sv) && (!tp || a.Tipo === tp) && (!dm || a.Dominio === dm));
+  $('#aCnt').textContent = l.length + ' alertas';
+  let h = '<table class="t"><thead><tr><th>Mes</th><th>Prioridad</th><th>Tipo</th><th>Dominio</th><th>Chofer</th><th>Fecha</th><th>Detalle</th><th>En tablero</th></tr></thead><tbody>';
+  for (const a of l.slice(0, 2000)) h += '<tr><td>' + esc(a.Mes) + '</td><td class="sev-' + esc(a.Severidad) + '">' + esc(a.Severidad) + '</td><td>' + esc(a.Tipo) + '</td><td>' + esc(a.Dominio) + '</td><td>' + esc(a.Chofer) + '</td><td>' + fDT(a.Fecha) + '</td><td class="wrap">' + linkify(a.Detalle) + '</td><td>' + esc(a['En tablero']) + '</td></tr>';
+  if (!l.length) h += '<tr><td colspan="8" class="grey">Sin alertas con estos filtros</td></tr>';
+  wrap.innerHTML = h + '</tbody></table>';
+}
+['#aMes', '#aSev', '#aTipo', '#aDom'].forEach((id) => $(id).onchange = renderAlertas);
+
+// ---------------------------------------------------------------- DETALLE (tablas)
+const col = (k, t, f, n) => ({ k, t: t || k, f: f || 'txt', n });
+const DETALLES = {
+  resumen: { titulo: 'Resumen', hint: 'Por mes, camión y chofer. Es la base del tablero.', datos: () => S.res.resumen, cols: [
+    col('Mes'), col('Chofer'), col('Dominio'), col('Marca'), col('Km recorridos', 0, 'n1'), col('Km normal', 0, 'n1'), col('Km exceso 1', 0, 'n1'), col('Km exceso 2', 0, 'n1'), col('% km exceso 1', 0, 'p'), col('% km exceso 2', 0, 'p'), col('Velocidad maxima', 'Vel. máx', 'n0'),
+    col('Dias con movimiento', 'Días mov.', 'n0'), col('Horas movimiento', 'Hs mov.', 'n1'), col('Horas ralenti', 'Hs ralentí', 'n1'), col('Cargas', 0, 'n0'), col('Litros cargados', 0, 'n2'), col('Importe YER', 0, '$'), col('Precio promedio YER', 'Precio prom.', '$2'),
+    col('Litros ciclos OK', 'Litros medidos', 'n1'), col('Km ciclos OK', 'Km medidos', 'n1'), col('Consumo L/100km', 0, 'n2'), col('Ciclos medidos', 'Tramos', 'n0'), col('Consumo min ciclo', 'Cons. mín', 'n2'), col('Consumo max ciclo', 'Cons. máx', 'n2'),
+    col('Costo combustible por km', 'Costo/km', '$2'), col('Km odometro YPF', 'Km odóm. YPF', 'n0'), col('Periodo odometro YPF', 'Período YPF'), col('Km odometro Form', 'Km odóm. Form', 'n0'), col('Cargas sin Form', 0, 'n0'), col('Cargas con diferencia de litros', 'Dif. litros', 'n0'),
+    col('Consumo informado', 0, 'n2'), col('Origen consumo'), col('Litros consumidos mes calendario', 'Litros mes calendario', 'n1'), col('Litros estimados mes calendario', 'De ellos estimados', 'n1'), col('Km desde ultima carga al cierre', 'Km desde últ. carga', 'n1'), col('Litros estimados en tanque al cierre', 'Litros en tanque', 'n0')] },
+  cargas: { titulo: 'Cargas', hint: 'Cada carga de YPF (tickets del mismo camión dentro de los minutos configurados = una carga), cruzada con el Form y la posición GPS, y el consumo entre llenados.', datos: () => S.res.cargas, cols: [
+    col('Mes'), col('Fecha y hora', 0, 'dt'), col('Dominio'), col('Chofer'), col('Establecimiento'), col('Localidad'), col('Provincia'), col('Productos'), col('Tickets', 0, 'n0'), col('Litros', 0, 'n2'), col('Importe YER', 0, '$'), col('Precio YER promedio', 'Precio', '$2'), col('Odometro YPF', 'Odómetro', 'n0'),
+    col('FormID', 'Form Nº', 'n0'), col('Litros Form', 0, 'n2'), col('Dif litros Form-YPF', 'Dif.', 'n2'), col('Estado Form'), col('Tanque lleno', 0, 'b'), col('Origen dato lleno', 'Origen lleno'), col('Adjunto', 'Comprobante', 'adj'), col('Estado GPS en carga', 'Estado GPS'), col('Minutos desde ultima posicion', 'Min. últ. posición', 'n1'),
+    col('Velocidad GPS en carga', 'Vel. GPS', 'n0'), col('Ubicacion GPS', 'Mapa', 'link'), col('Cargas en ciclo', 'Cargas tramo', 'n0'), col('Litros ciclo', 'Litros tramo', 'n2'), col('Km ciclo', 'Km tramo', 'n1'), col('Consumo L/100km', 0, 'n2'), col('Estado ciclo')] },
+  excesos: { titulo: 'Excesos', hint: 'Cada episodio continuo por encima de la velocidad normal.', datos: () => S.res.excesos, cols: [
+    col('Mes'), col('Inicio', 0, 'dt'), col('Fin', 0, 'dt'), col('Dominio'), col('Chofer'), col('Tipo'), col('Velocidad maxima', 'Vel. máx', 'n0'), col('Km en exceso', 0, 'n1'), col('Minutos', 0, 'n1'), col('Ubicacion', 'Mapa', 'link')] },
+  diario: { titulo: 'Diario', hint: 'Km, bandas de velocidad y horas por camión y día (satelital).', datos: () => S.res.diario, cols: [
+    col('Mes'), col('Fecha', 0, 'd'), col('Dominio'), col('Chofer'), col('Km', 0, 'n1'), col('Km normal', 0, 'n1'), col('Km exceso 1', 0, 'n1'), col('Km exceso 2', 0, 'n1'), col('Horas movimiento', 'Hs mov.', 'n1'), col('Horas ralenti', 'Hs ralentí', 'n1'), col('Velocidad maxima', 'Vel. máx', 'n0'), col('Huecos de senal', 'Huecos señal', 'n0')] },
+  sat: { titulo: 'Control satelital', hint: 'Km calculados de cada archivo contra el total que informa el proveedor. Si no cierra, el archivo puede estar incompleto.', datos: () => S.res.satControl, cols: [
+    col('Archivo'), col('Dominio'), col('Mes'), col('Inicio', 0, 'dt'), col('Fin', 0, 'dt'), col('Km calculados', 0, 'n1'), col('Km segun proveedor', 'Km proveedor', 'n1'), col('Diferencia km', 0, 'n1'), col('Control')] },
+  tickets: { titulo: 'Tickets YPF', hint: 'Todos los tickets de las tarjetas de la flota (incluye productos que no son combustible y cargas manuales).', datos: () => S.res.tickets, cols: [
+    col('Mes'), col('FechaHora', 'Fecha y hora', 'dt'), col('Dominio'), col('Chofer'), col('Conductor YPF'), col('Establecimiento'), col('Localidad'), col('Provincia'), col('Producto'), col('Litros', 0, 'n2'), col('Precio PVP', 0, '$2'), col('Precio YER', 0, '$2'), col('Importe YER', 0, '$'), col('Odometro', 'Odómetro', 'n0'), col('Remito'), col('Factura'), col('Adjunto', 'Comprobante', 'adj')] },
+  preciosT: { titulo: 'Precios', hint: 'Precios por mes, quincena, provincia, localidad y producto (ponderados por litros).', datos: () => S.res.precios, cols: [
+    col('Mes'), col('Quincena'), col('Provincia'), col('Localidad'), col('Producto'), col('Cargas', 0, 'n0'), col('Litros', 0, 'n2'), col('Importe YER', 0, '$'), col('Precio YER minimo', 'Mín.', '$2'), col('Precio YER maximo', 'Máx.', '$2'), col('Precio YER ponderado', 'Ponderado', '$2'), col('Precio PVP ponderado', 'PVP pond.', '$2'), col('Descuento convenio', 'Descuento', 'p')] },
+  form: { titulo: 'Form', hint: 'Respuestas del Form de choferes de todos los archivos cargados (Google Form y Form de gestión), sin duplicados. Si una carga con dos tickets se informó en dos respuestas (mismo km), se unen.', datos: () => S.res.form, cols: [
+    col('FormID', 'Nº', 'n0'), col('Mes'), col('MarcaTemporal', 'Marca temporal', 'dt'), col('Fecha', 0, 'd'), col('ChoferForm', 'Chofer (Form)'), col('PatenteForm', 'Patente'), col('Dominio'), col('Litros', 0, 'n2'), col('TanqueLleno', '¿Lleno?', 'b'), col('Km', 0, 'n0'), col('KmFueraDeSecuencia', 'Km fuera de secuencia', 'b'), col('Respuestas', 'Respuestas unidas', 'n0'), col('FotoTicket', 'Ticket', 'link'), col('Archivo')] }
+};
+function fmtCelda(v, f) {
+  if (v == null || v === '') return '';
+  switch (f) {
+    case 'n0': return fN(v, 0); case 'n1': return fN(v, 1); case 'n2': return fN(v, 2);
+    case 'p': return fP(v); case '$': return f$(v); case '$2': return f$(v, 2);
+    case 'dt': return fDT(v); case 'd': return fD(v); case 'b': return v ? 'Sí' : 'No';
+    case 'adj': return v && v.id ? '<a href="#" data-adj-open="' + esc(v.id) + '">📎 ver</a>' : '';
+    case 'link': return String(v).split(/,\s*/).map((u) => /^https?:/.test(u) ? '<a href="' + esc(u) + '" target="_blank" rel="noopener">ver</a>' : esc(u)).join(' ');
+    default: return esc(v);
+  }
+}
+let dSort = { k: null, dir: 1 };
+function renderDetalle() {
+  const tabs = $('#dTabs');
+  tabs.innerHTML = Object.entries(DETALLES).map(([k, d]) => '<button data-d="' + k + '" class="' + (k === S.detalle ? 'on' : '') + '">' + d.titulo + '</button>').join('');
+  $$('button', tabs).forEach((b) => b.onclick = () => { S.detalle = b.dataset.d; dSort = { k: null, dir: 1 }; renderDetalle(); });
+  const wrap = $('#dTabla');
+  if (!S.res) { wrap.innerHTML = vacio(); $('#dCnt').textContent = ''; return; }
+  const D = DETALLES[S.detalle];
+  $('#dHint').textContent = D.hint;
+  const filas = filtrarDetalle();
+  $('#dCnt').textContent = filas.length + ' filas' + (filas.length > 1500 ? ' (se muestran 1.500; exportá para ver todas)' : '');
+  let h = '<table class="t"><thead><tr>' + D.cols.map((c) => '<th class="sortable ' + (/^[n$p]/.test(c.f) ? 'n' : '') + '" data-k="' + esc(c.k) + '">' + esc(c.t) + (dSort.k === c.k ? (dSort.dir > 0 ? ' ▲' : ' ▼') : '') + '</th>').join('') + '</tr></thead><tbody>';
+  for (const r of filas.slice(0, 1500)) h += '<tr>' + D.cols.map((c) => '<td class="' + (/^[n$p]/.test(c.f) ? 'n' : '') + '">' + fmtCelda(r[c.k], c.f) + '</td>').join('') + '</tr>';
+  wrap.innerHTML = h + '</tbody></table>';
+  $$('th.sortable', wrap).forEach((th) => th.onclick = () => { dSort = { k: th.dataset.k, dir: dSort.k === th.dataset.k ? -dSort.dir : 1 }; renderDetalle(); });
+}
+function filtrarDetalle() {
+  const D = DETALLES[S.detalle];
+  const m = $('#dMes').value, q = $('#dBuscar').value.trim().toUpperCase();
+  const terms = q ? q.split(/\s+/) : [];
+  let filas = D.datos().filter((r) => (!m || r.Mes === m) && terms.every((w) => D.cols.some((c) => r[c.k] != null && String(r[c.k]).toUpperCase().includes(w))));
+  if (dSort.k) filas = filas.slice().sort((a, b) => { const x = a[dSort.k], y = b[dSort.k]; if (x == null) return 1; if (y == null) return -1; return (x < y ? -1 : x > y ? 1 : 0) * dSort.dir; });
+  return filas;
+}
+$('#dMes').onchange = renderDetalle; $('#dBuscar').oninput = renderDetalle;
+$('#dExport').onclick = () => { if (!S.res) return; const D = DETALLES[S.detalle]; const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, hojaExcel(D, filtrarDetalle()), D.titulo.slice(0, 31)); XLSX.writeFile(wb, D.titulo.replace(/\s+/g, '_') + '.xlsx'); };
+function hojaExcel(D, filas) {
+  const aoa = [D.cols.map((c) => c.t)];
+  for (const r of filas) aoa.push(D.cols.map((c) => { const v = r[c.k]; if (v == null) return null; if (c.f === 'dt') return new Date(v + new Date(v).getTimezoneOffset() * 60000); if (c.f === 'd') return v; if (c.f === 'b') return v ? 'Sí' : 'No'; if (c.f === 'adj') return v && v.nombre ? v.nombre : null; return v; }));
+  const ws = XLSX.utils.aoa_to_sheet(aoa, { cellDates: true });
+  ws['!cols'] = D.cols.map((c) => ({ wch: Math.max(10, Math.min(40, c.t.length + 2)) }));
+  return ws;
+}
+$('#btnExportar').onclick = () => {
+  if (!S.res) return;
+  const wb = XLSX.utils.book_new();
+  const orden = [['resumen', 'RESUMEN'], ['cargas', 'CARGAS'], ['excesos', 'EXCESOS'], ['preciosT', 'PRECIOS'], ['diario', 'DIARIO'], ['sat', 'CONTROL_SAT'], ['tickets', 'TICKETS_YPF']];
+  const al = { titulo: 'Alertas', cols: [col('Mes'), col('Severidad'), col('Tipo'), col('Dominio'), col('Chofer'), col('Fecha', 0, 'dt'), col('Detalle'), col('En tablero')] };
+  XLSX.utils.book_append_sheet(wb, hojaExcel(al, S.res.alertas), 'ALERTAS');
+  for (const [k, n] of orden) XLSX.utils.book_append_sheet(wb, hojaExcel(DETALLES[k], DETALLES[k].datos()), n);
+  XLSX.writeFile(wb, 'REPORTE_COMBUSTIBLE_resultados.xlsx');
+};
+
+// ---------------------------------------------------------------- CONFIGURACIÓN
+const CFG_TABS = {
+  parametros: { titulo: 'Parámetros' },
+  flota: { titulo: 'Flota', hint: 'Un renglón por camión. Las tarjetas YPF que no estén acá se ignoran. Capacidad: suma de todos los tanques (activa el control de litros y el stock al cierre).', clave: 'flota',
+    cols: [['Dominio', 'text'], ['Marca', 'text'], ['Modelo', 'text'], ['Anio', 'number', 'Año'], ['Capacidad', 'number', 'Capacidad total tanques (L)']] },
+  asignaciones: { titulo: 'Asignaciones', hint: 'Qué chofer maneja cada camión y desde/hasta cuándo. Hasta vacío = asignación vigente. Dentro de un mismo camión las fechas no se pueden superponer (si se superponen, gana la primera fila). Para un camión en taller, usar el chofer TALLER. No borrar filas viejas: son el historial.', clave: 'asignaciones',
+    cols: [['Dominio', 'text'], ['Chofer', 'text'], ['Desde', 'date'], ['Hasta', 'date']] },
+  alias: { titulo: 'Alias', hint: 'Patentes escritas de otra forma en el Form y el dominio correcto.', clave: 'alias', cols: [['Alias', 'text'], ['Dominio', 'text'], ['Comentario', 'text']] },
+  alertas: { titulo: 'Alertas', hint: 'Prioridad de cada tipo de alerta y si se muestra en el tablero (con su orden).', clave: 'configAlertas', fija: true,
+    cols: [['Tipo', 'ro', 'Tipo de alerta'], ['Descripcion', 'ro', 'Qué detecta'], ['Prioridad', ['Alta', 'Media', 'Baja']], ['Mostrar', ['SI', 'NO'], 'Mostrar en tablero'], ['Orden', 'number']] },
+  observaciones: { titulo: 'Observaciones', hint: 'Comentarios del mes por camión, o GENERAL para toda la flota. Se muestran en el tablero del mes.', clave: 'observaciones', cols: [['Mes', 'text', 'Mes (AAAA-MM)'], ['Dominio', 'text'], ['Observacion', 'text', 'Observación']] },
+  manuales: { titulo: 'Cargas fuera de YPF', hint: 'Cargas que existieron pero no figuran en el reporte de YPF (ticket manual, pago por otro medio, carga todavía no facturada). Se suman como si fueran tickets. Cuando YPF la facture, borrar la fila para no contarla dos veces. Si la hora coincide (menos de los minutos de agrupación) con un ticket del mismo camión, se suman como una sola carga.', clave: 'cargasManuales',
+    cols: [['Adjunto', 'adj', 'Foto / archivo'], ['Fecha', 'datetime-local', 'Fecha y hora'], ['Dominio', 'text'], ['Litros', 'number'], ['PrecioYER', 'number', 'Precio YER $/L'], ['PrecioPVP', 'number', 'Precio surtidor $/L'], ['Establecimiento', 'text'], ['Localidad', 'text'], ['Provincia', 'text'], ['Producto', 'text'], ['Odometro', 'number', 'Odómetro'], ['Comprobante', 'text', 'Comprobante (texto)']] }
+};
+let cfgTimer = null;
+function cambioCfg() { guardarCfg(); clearTimeout(cfgTimer); cfgTimer = setTimeout(() => { recalcular(); }, 400); }
+function renderConfig() {
+  const tabs = $('#cTabs');
+  tabs.innerHTML = Object.entries(CFG_TABS).map(([k, d]) => '<button data-c="' + k + '" class="' + (k === S.cfgTab ? 'on' : '') + '">' + d.titulo + '</button>').join('');
+  $$('button', tabs).forEach((b) => b.onclick = () => { S.cfgTab = b.dataset.c; renderConfig(); });
+  const body = $('#cBody'); const T = CFG_TABS[S.cfgTab];
+  if (S.cfgTab === 'parametros') {
+    let h = '<h2>Parámetros</h2><p class="hint">Límites de velocidad, tolerancias de los controles y semáforos.</p><div class="tbl-wrap"><table class="t edit"><thead><tr><th>Parámetro</th><th>Valor</th><th>Descripción</th></tr></thead><tbody>';
+    for (const k of Object.keys(Motor.PARAMETROS_DEFECTO)) h += '<tr><td><b>' + esc(k) + '</b></td><td style="width:180px"><input data-p="' + esc(k) + '" value="' + esc(S.cfg.parametros[k] == null ? '' : S.cfg.parametros[k]) + '"></td><td class="wrap small">' + esc(Motor.DESCRIPCION_PARAMETROS[k] || '') + '</td></tr>';
+    body.innerHTML = h + '</tbody></table></div>';
+    $$('input[data-p]', body).forEach((i) => i.onchange = () => { const d = Motor.PARAMETROS_DEFECTO[i.dataset.p]; S.cfg.parametros[i.dataset.p] = typeof d === 'number' ? (i.value === '' ? d : Number(i.value.replace(',', '.'))) : i.value; cambioCfg(); });
+    return;
+  }
+  const lista = S.cfg[T.clave] = S.cfg[T.clave] || [];
+  let h = '<h2>' + esc(T.titulo) + '</h2><p class="hint">' + esc(T.hint) + '</p>';
+  if (T.clave === 'asignaciones') {
+    const probs = Motor.validarAsignaciones(S.cfg);
+    h += probs.length ? '<div class="status err" style="margin-bottom:12px"><b>Revisar la tabla (' + probs.length + '):</b><ul style="margin:6px 0 0 18px;padding:0">' + probs.map((p) => '<li>' + esc(p.texto) + '</li>').join('') + '</ul></div>' : '<div class="status ok" style="margin-bottom:12px">La tabla no tiene superposiciones ni camiones sin asignación vigente. Las alertas de km en TALLER/PARADO o sin chofer se ven en la pestaña Alertas.</div>';
+  }
+  h += '<div class="tbl-wrap"><table class="t edit"><thead><tr>' + T.cols.map((c) => '<th>' + esc(c[2] || c[0]) + '</th>').join('') + (T.fija ? '' : '<th></th>') + '</tr></thead><tbody>';
+  lista.forEach((r, i) => {
+    h += '<tr>' + T.cols.map((c) => {
+      const v = r[c[0]] == null ? '' : r[c[0]];
+      if (c[1] === 'ro') return '<td class="wrap small">' + esc(v) + '</td>';
+      if (c[1] === 'adj') return '<td style="white-space:nowrap">' + (r.Adjunto && r.Adjunto.id ? '<a href="#" data-adj-open="' + esc(r.Adjunto.id) + '">📎 ' + esc(r.Adjunto.nombre) + '</a> <button class="btn danger" data-adj-del="' + i + '" title="Quitar archivo">✕</button>' : '<button class="btn" data-adj-add="' + i + '">📎 Adjuntar</button>') + '</td>';
+      if (Array.isArray(c[1])) return '<td><select data-i="' + i + '" data-k="' + c[0] + '">' + c[1].map((o) => '<option' + (String(v).toUpperCase() === o.toUpperCase() ? ' selected' : '') + '>' + o + '</option>').join('') + '</select></td>';
+      const val = c[1] === 'datetime-local' ? String(v).replace(' ', 'T') : v;
+      return '<td><input type="' + c[1] + '" data-i="' + i + '" data-k="' + c[0] + '" value="' + esc(val) + '"' + (c[1] === 'number' ? ' step="any"' : '') + '></td>';
+    }).join('') + (T.fija ? '' : '<td class="del"><button class="btn danger" data-del="' + i + '" title="Borrar fila">✕</button></td>') + '</tr>';
+  });
+  h += '</tbody></table></div>' + (T.fija ? '' : '<div class="row" style="margin-top:10px"><button class="btn" id="cAdd">+ Agregar fila</button></div>');
+  body.innerHTML = h;
+  $$('[data-i]', body).forEach((el) => el.onchange = () => {
+    const c = T.cols.find((x) => x[0] === el.dataset.k); let v = el.value;
+    if (c[1] === 'number') v = v === '' ? null : Number(v);
+    else if (c[1] === 'date') v = v || null;
+    else if (c[1] === 'datetime-local') v = v ? v.replace('T', ' ') : null;
+    else if (['Dominio', 'Chofer', 'Alias'].includes(c[0]) && v) v = v.trim().toUpperCase();
+    lista[+el.dataset.i][el.dataset.k] = v; cambioCfg();
+  });
+  $$('[data-del]', body).forEach((b) => b.onclick = () => { const r = lista[+b.dataset.del]; if (r && r.Adjunto && r.Adjunto.id) ADJ.del(r.Adjunto.id); lista.splice(+b.dataset.del, 1); cambioCfg(); renderConfig(); });
+  $$('[data-adj-add]', body).forEach((b) => b.onclick = () => {
+    const inp = $('#inpAdj'); inp.value = '';
+    inp.onchange = async () => {
+      const f = inp.files[0]; if (!f) return;
+      b.disabled = true; b.textContent = 'Guardando...';
+      try { const rec = await prepararAdjunto(f); const id = 'adj_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7); await ADJ.put(id, rec); lista[+b.dataset.adjAdd].Adjunto = { id, nombre: rec.nombre }; cambioCfg(); renderConfig(); }
+      catch (err) { alertaSuave('No se pudo adjuntar: ' + (err.message || err)); renderConfig(); }
+    };
+    inp.click();
+  });
+  $$('[data-adj-del]', body).forEach((b) => b.onclick = () => { const r = lista[+b.dataset.adjDel]; if (r.Adjunto && r.Adjunto.id) ADJ.del(r.Adjunto.id); r.Adjunto = null; cambioCfg(); renderConfig(); });
+  const add = $('#cAdd', body); if (add) add.onclick = () => { const o = {}; T.cols.forEach((c) => { o[c[0]] = null; }); if (T.clave === 'observaciones') { o.Mes = S.mes; o.Dominio = 'GENERAL'; } lista.push(o); guardarCfg(); renderConfig(); };
+}
+function cEstado(tipo, msg) { $('#cEstado').innerHTML = '<div class="status ' + tipo + '">' + esc(msg) + '</div>'; setTimeout(() => { $('#cEstado').innerHTML = ''; }, 6000); }
+$('#cImportExcel').onclick = () => $('#inpCfgExcel').click();
+$('#inpCfgExcel').onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' }); if (Motor.detectarTipo(XLSX, wb) !== 'config') throw new Error('El archivo no tiene las hojas PARAMETROS y FLOTA.'); const prev = S.cfg.cargasManuales; S.cfg = Motor.leerConfigExcel(XLSX, wb); S.cfg.cargasManuales = prev; guardarCfg(); renderConfig(); recalcular(); cEstado('ok', 'Configuración importada desde ' + f.name + ' (las cargas fuera de YPF se mantienen).'); }
+  catch (err) { cEstado('err', 'No se pudo importar: ' + err.message); }
+};
+$('#cExportJSON').onclick = async () => { const adj = {}; for (const m of S.cfg.cargasManuales || []) if (m.Adjunto && m.Adjunto.id) { const r = await ADJ.get(m.Adjunto.id); if (r) adj[m.Adjunto.id] = r; } const b = new Blob([JSON.stringify(Object.assign({}, S.cfg, { __adjuntos: adj }), null, 2)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'configuracion_combustible.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
+$('#cImportJSON').onclick = () => $('#inpCfgJSON').click();
+$('#inpCfgJSON').onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { const c = JSON.parse(await f.text()); const adj = c.__adjuntos || {}; delete c.__adjuntos; for (const id in adj) await ADJ.put(id, adj[id]); S.cfg = completarCfg(c); guardarCfg(); renderConfig(); recalcular(); cEstado('ok', 'Configuración importada' + (Object.keys(adj).length ? ' con ' + Object.keys(adj).length + ' comprobantes adjuntos.' : '.')); }
+  catch (err) { cEstado('err', 'Archivo inválido: ' + err.message); }
+};
+$('#cReset').onclick = () => { if (!confirm('¿Restaurar la configuración inicial? Se pierden los cambios hechos en esta computadora.')) return; S.cfg = Motor.configDefecto(); guardarCfg(); renderConfig(); recalcular(); };
+
+listarArchivos();
+renderTodo();
+if (typeof XLSX === 'undefined') setEstado('err', 'No se pudo cargar la librería para leer Excel (sin conexión a internet). Se necesita internet la primera vez que se abre la página.');
+})();
+</script>
+</body>
+</html>
