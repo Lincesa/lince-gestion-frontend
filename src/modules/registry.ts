@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { ClipboardCheck, Scale, FileText, LayoutDashboard, MessageSquare, MapPin, Monitor, ScanLine, Settings, Users } from 'lucide-react';
+import { ClipboardCheck, Scale, FileText, Gauge, LayoutDashboard, MessageSquare, MapPin, Monitor, ScanLine, Settings, Users } from 'lucide-react';
 import { GlobalRole, ModuleKey, type AuthUser } from '@/types';
 
 export type DashboardNavKey = 'dashboard' | 'admin';
@@ -70,6 +70,13 @@ export const APP_MODULE_NAV: readonly AppModuleNav[] = [
     path: '/balance-masas',
     Icon: Scale,
     requiresModule: ModuleKey.BALANCE_MASAS,
+  },
+  {
+    key: ModuleKey.KPI_TRANSPORTE,
+    label: 'KPI Transporte',
+    path: '/kpi-transporte',
+    Icon: Gauge,
+    requiresModule: ModuleKey.KPI_TRANSPORTE,
   },
   {
     key: 'admin',

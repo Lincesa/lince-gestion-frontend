@@ -20,6 +20,7 @@ export enum ModuleKey {
   ASISTENCIA = 'asistencia',
   LOGISTICA = 'logistica',
   BALANCE_MASAS = 'balance-masas',
+  KPI_TRANSPORTE = 'kpi-transporte',
 }
 
 export interface ModulePermission {

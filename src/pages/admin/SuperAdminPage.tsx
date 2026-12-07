@@ -39,6 +39,7 @@ const MODULE_LABELS: Record<ModuleKey, string> = {
   [ModuleKey.ASISTENCIA]: 'RRHH',
   [ModuleKey.LOGISTICA]:  'Logística',
   [ModuleKey.BALANCE_MASAS]: 'Balance de masas',
+  [ModuleKey.KPI_TRANSPORTE]: 'KPI Transporte',
 };
 
 const MODULE_ROLES: Partial<Record<ModuleKey, string[]>> = {

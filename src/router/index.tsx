@@ -71,6 +71,9 @@ const BalanceMasasReportePage = lazy(() =>
 const BalanceMasasHistorialPage = lazy(() =>
   import('@/pages/balance-masas/HistorialPage').then((m) => ({ default: m.HistorialPage })),
 );
+const KpiTransportePage = lazy(() =>
+  import('@/pages/kpi-transporte/KpiTransportePage').then((m) => ({ default: m.KpiTransportePage })),
+);
 const ConciliacionesLayout = lazy(() =>
   import('@/pages/conciliaciones/ConciliacionesLayout').then((m) => ({ default: m.ConciliacionesLayout })),
 );
@@ -261,6 +264,20 @@ const router = createBrowserRouter([
                     ),
                   },
                 ],
+              },
+            ],
+          },
+          {
+            path: 'kpi-transporte',
+            element: <RequireModule moduleKey={ModuleKey.KPI_TRANSPORTE} />,
+            children: [
+              {
+                index: true,
+                element: (
+                  <Suspense fallback={<PageLoader />}>
+                    <KpiTransportePage />
+                  </Suspense>
+                ),
               },
             ],
           },
