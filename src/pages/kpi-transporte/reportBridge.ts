@@ -33,30 +33,74 @@ function bridgeScript(config: ReportConfig | null): string {
     return setItem.apply(this, arguments);
   };
 
-  // Month files (Trello #113). agregarArchivos is the report's single entry point
-  // (folder, picker and drag & drop). Stored files are fed through the original;
-  // files a user adds are sent to the page once the report recognized them.
+  // Month files (Trello #113). The report's UI code is private (wrapped in a
+  // function), so only its DOM and its global engine are used: user picks and
+  // drops are observed before the report handles them and classified with the
+  // report's own Motor.detectarTipo; stored files are fed through #inpArchivos.
+  var SOURCE = ${JSON.stringify(MESSAGE_SOURCE)};
   var STORED_TYPES = ['ypf', 'satelital', 'form'];
-  window.addEventListener('DOMContentLoaded', function () {
-    var original = window.agregarArchivos;
-    if (typeof original !== 'function') return;
-    window.agregarArchivos = async function (files) {
-      var list = Array.prototype.slice.call(files || []);
-      await original.call(this, list);
-      var month = list.filter(function (f) {
-        return S.archivos.some(function (a) {
-          return a.nombre === f.name && a.tam === f.size && a.estado === 'ok' && STORED_TYPES.indexOf(a.tipo) >= 0;
-        });
+  var feeding = false;
+  function isExcel(f) { return /\\.xlsx?$/i.test(f.name) && f.name.indexOf('~$') !== 0; }
+  async function forward(files) {
+    var month = [];
+    for (var i = 0; i < files.length; i++) {
+      if (!isExcel(files[i])) continue;
+      try {
+        var wb = window.XLSX.read(await files[i].arrayBuffer(), { type: 'array' });
+        if (STORED_TYPES.indexOf(window.Motor.detectarTipo(window.XLSX, wb)) >= 0) month.push(files[i]);
+      } catch (e) { /* the report shows its own error for this file */ }
+    }
+    if (month.length) parent.postMessage({ source: SOURCE, type: 'files', files: month }, '*');
+  }
+  function collect(entries) {
+    var files = [];
+    function read(entry) {
+      return new Promise(function (done) {
+        if (entry.isFile) entry.file(function (f) { files.push(f); done(); }, function () { done(); });
+        else if (entry.isDirectory) {
+          var reader = entry.createReader(), all = [];
+          var next = function () {
+            reader.readEntries(async function (batch) {
+              if (!batch.length) { for (var i = 0; i < all.length; i++) await read(all[i]); done(); }
+              else { all.push.apply(all, batch); next(); }
+            }, function () { done(); });
+          };
+          next();
+        } else done();
       });
-      if (month.length) parent.postMessage({ source: ${JSON.stringify(MESSAGE_SOURCE)}, type: 'files', files: month }, '*');
-    };
-    window.addEventListener('message', async function (event) {
-      var data = event.data;
-      if (event.source !== parent || !data || data.source !== ${JSON.stringify(MESSAGE_SOURCE)} || data.type !== 'load-files') return;
-      await original(data.files.map(function (f) {
-        return new File([f.bytes], f.name, { lastModified: f.lastModified || Date.now() });
-      }));
+    }
+    return entries.reduce(function (p, e) { return p.then(function () { return read(e); }); }, Promise.resolve())
+      .then(function () { return files; });
+  }
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (feeding || !t || (t.id !== 'inpArchivos' && t.id !== 'inpCarpeta')) return;
+    forward(Array.prototype.slice.call(t.files || []));
+  }, true);
+  document.addEventListener('drop', function (e) {
+    var t = e.target, dt = e.dataTransfer;
+    if (feeding || !dt || !t || !t.closest || !t.closest('#drop')) return;
+    var items = dt.items ? Array.prototype.slice.call(dt.items) : [];
+    if (items.length && items[0].webkitGetAsEntry) {
+      collect(items.map(function (it) { return it.webkitGetAsEntry(); }).filter(Boolean)).then(forward);
+    } else forward(Array.prototype.slice.call(dt.files || []));
+  }, true);
+  window.addEventListener('message', function (event) {
+    var data = event.data;
+    if (event.source !== parent || !data || data.source !== SOURCE || data.type !== 'load-files') return;
+    var input = document.getElementById('inpArchivos');
+    if (!input || !data.files.length) return;
+    var transfer = new DataTransfer();
+    data.files.forEach(function (f) {
+      transfer.items.add(new File([f.bytes], f.name, { lastModified: f.lastModified || Date.now() }));
     });
+    feeding = true;
+    try {
+      input.files = transfer.files;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    } finally {
+      feeding = false;
+    }
   });
 })();`;
 }
