@@ -205,6 +205,115 @@ function bridgeScript(config: ReportConfig | null): string {
       if (done) done();
     });
   });
+
+  // Look (Trello #117): the report starts in the app's light theme unless the user
+  // chose one with its own button, and the page's status and stored files are drawn
+  // inside the report's header with the report's own styles.
+  try {
+    if (store.getItem('lince_combustible_tema') === null) store.setItem('lince_combustible_tema', 'light');
+  } catch (e) { /* storage unavailable: the report picks its default */ }
+  var toolbar = null;
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text != null) node.textContent = text;
+    return node;
+  }
+  function action(accion, id) { parent.postMessage({ source: SOURCE, type: 'ui-accion', accion: accion, id: id || null }, '*'); }
+  function ensureToolbar() {
+    if (toolbar) return toolbar;
+    var row = document.querySelector('header.top .top-row');
+    var tema = document.getElementById('btnTema');
+    if (!row || !tema) return null;
+    var estado = el('span', 'kpi-estado');
+    estado.style.cssText = 'font-size:12px;opacity:.85;max-width:380px;line-height:1.3';
+    var boton = el('button', 'btn btn-ghost');
+    boton.type = 'button';
+    var panel = el('div', 'card kpi-panel');
+    panel.style.cssText = 'display:none;position:fixed;right:24px;z-index:60;width:min(560px,calc(100vw - 48px));max-height:60vh;overflow:auto;margin:0;color:var(--text);font-size:13px';
+    boton.onclick = function (e) {
+      e.stopPropagation();
+      var open = panel.style.display === 'none';
+      panel.style.top = (row.getBoundingClientRect().bottom + 8) + 'px';
+      panel.style.display = open ? 'block' : 'none';
+    };
+    document.addEventListener('click', function (e) {
+      if (panel.style.display !== 'none' && !panel.contains(e.target) && e.target !== boton) panel.style.display = 'none';
+    });
+    row.insertBefore(estado, tema);
+    row.insertBefore(boton, tema);
+    document.body.appendChild(panel);
+    toolbar = { estado: estado, boton: boton, panel: panel };
+    return toolbar;
+  }
+  function smallButton(text, onClick) {
+    var b = el('button', 'btn', text);
+    b.type = 'button';
+    b.style.cssText = 'padding:2px 10px;font-size:12px;margin-left:6px';
+    b.onclick = onClick;
+    return b;
+  }
+  function render(s) {
+    var t = ensureToolbar();
+    if (!t) return;
+    t.estado.textContent = s.estado ? s.estado.texto : '';
+    t.estado.style.color = s.estado && s.estado.tipo === 'error' ? '#ffd5d5' : '';
+    t.boton.textContent = '📁 ' + s.archivosTitulo + (s.alerta ? ' ⚠' : '');
+    var p = t.panel;
+    while (p.firstChild) p.removeChild(p.firstChild);
+    if (s.estado && s.estado.acciones.length) {
+      var linea = el('div', null, s.estado.texto);
+      linea.style.cssText = 'color:var(--bad,#c0392b);margin-bottom:10px';
+      s.estado.acciones.forEach(function (a) {
+        linea.appendChild(smallButton(a === 'reintentar' ? 'Reintentar' : 'Recargar', function () { action(a); }));
+      });
+      p.appendChild(linea);
+    }
+    s.avisos.forEach(function (a) {
+      var d = el('div', null, a.texto);
+      d.style.cssText = 'margin-bottom:8px;color:' + (a.tipo === 'error' ? 'var(--bad,#c0392b)' : 'var(--text-2)');
+      p.appendChild(d);
+    });
+    if (s.sinCamion.length) {
+      var w = el('div', null, s.sinCamion.length + ' carga(s) de la app sin camión elegido (entran sin dominio; corregilas en Logística):');
+      w.style.cssText = 'margin-bottom:4px;color:var(--warn,#b9770e);font-weight:600';
+      p.appendChild(w);
+      var ul = el('ul');
+      ul.style.cssText = 'margin:0 0 10px 18px;padding:0;color:var(--text-2)';
+      s.sinCamion.forEach(function (x) { ul.appendChild(el('li', null, x)); });
+      p.appendChild(ul);
+    }
+    var titulo = el('div', null, 'Archivos del mes guardados');
+    titulo.style.cssText = 'font-weight:600;margin:4px 0 6px';
+    p.appendChild(titulo);
+    if (s.vacio) {
+      var v = el('div', null, s.vacio);
+      v.style.color = 'var(--text-2)';
+      p.appendChild(v);
+      return;
+    }
+    var tabla = el('table', 't');
+    tabla.style.width = '100%';
+    var cuerpo = el('tbody');
+    s.archivos.forEach(function (a) {
+      var tr = el('tr');
+      tr.appendChild(el('td', null, a.nombre));
+      var det = el('td', null, a.detalle);
+      det.style.cssText = 'color:var(--text-2);white-space:nowrap';
+      tr.appendChild(det);
+      var acc = el('td');
+      if (a.quitable) acc.appendChild(smallButton('Quitar', function () { action('quitar-archivo', a.id); }));
+      tr.appendChild(acc);
+      cuerpo.appendChild(tr);
+    });
+    tabla.appendChild(cuerpo);
+    p.appendChild(tabla);
+  }
+  window.addEventListener('message', function (event) {
+    var data = event.data;
+    if (event.source !== parent || !data || data.source !== SOURCE || data.type !== 'ui') return;
+    render(data.snapshot);
+  });
 })();`;
 }
 
@@ -245,6 +354,23 @@ export function readReceiptMessage(event: Pick<MessageEvent, 'source' | 'data'>,
 /** Answer to a receipt request: the stored receipt, or null when it is not stored. */
 export function receiptDataMessage(id: string, rec: ReceiptRecord | null) {
   return { source: MESSAGE_SOURCE, type: 'adjunto-data', id, rec };
+}
+
+/** The page's status and stored files, drawn inside the report's header. */
+export function uiMessage(snapshot: import('./toolbarSnapshot').ToolbarSnapshot) {
+  return { source: MESSAGE_SOURCE, type: 'ui', snapshot };
+}
+
+export type UiAction = { accion: 'reintentar' | 'recargar' } | { accion: 'quitar-archivo'; id: string };
+
+/** A button pressed in the report's header, or null for any other message. */
+export function readUiAction(event: Pick<MessageEvent, 'source' | 'data'>, frame: Window | null): UiAction | null {
+  if (!frame || event.source !== frame) return null;
+  const data = event.data as { source?: unknown; type?: unknown; accion?: unknown; id?: unknown } | null;
+  if (!data || data.source !== MESSAGE_SOURCE || data.type !== 'ui-accion') return null;
+  if (data.accion === 'reintentar' || data.accion === 'recargar') return { accion: data.accion };
+  if (data.accion === 'quitar-archivo' && typeof data.id === 'string') return { accion: 'quitar-archivo', id: data.id };
+  return null;
 }
 
 /** Message that feeds stored month files into the report. */

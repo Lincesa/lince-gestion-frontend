@@ -4,8 +4,9 @@ import { kpiTransporteApi, type KpiTransporteArchivo, type KpiTransporteConfig }
 import reportHtml from './reporte-combustible.html?raw';
 import {
   buildReportDocument, canEditKpiTransporte, loadFilesMessage, readBridgeMessage, readFilesMessage,
-  readReceiptMessage, receiptDataMessage,
+  readReceiptMessage, receiptDataMessage, readUiAction, uiMessage,
 } from './reportBridge';
+import { buildToolbarSnapshot } from './toolbarSnapshot';
 import { SharedConfigSaver, type SaverEvent } from './sharedConfigSaver';
 import { APP_LOADS_FILE, buildAppLoadsForm, googleFormRows, type AppLoadsForm } from './appLoadsForm';
 
@@ -28,7 +29,6 @@ async function descargarTodos(archivos: KpiTransporteArchivo[]) {
   return result;
 }
 
-const kb = (size: number) => (size < 1024 * 1024 ? `${Math.max(1, Math.round(size / 1024))} KB` : `${(size / 1024 / 1024).toFixed(1)} MB`);
 
 function describir(c: KpiTransporteConfig): Estado {
   if (!c.updatedAt) return { tipo: 'info', texto: 'Configuración compartida: todavía nadie guardó cambios.' };
@@ -54,8 +54,8 @@ export function KpiTransportePage() {
   const [estado, setEstado] = useState<Estado | null>(null);
   const [archivos, setArchivos] = useState<KpiTransporteArchivo[]>([]);
   const [avisoArchivos, setAvisoArchivos] = useState<AvisoArchivos | null>(null);
-  const [verArchivos, setVerArchivos] = useState(false);
   const [cargasApp, setCargasApp] = useState<AppLoadsForm | null>(null);
+  const [reporteListo, setReporteListo] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
   const saver = useMemo(
     () => new SharedConfigSaver(kpiTransporteApi.guardar, (e) => setEstado(estadoDe(e)), SAVE_DELAY_MS),
@@ -64,6 +64,7 @@ export function KpiTransportePage() {
 
   const cargar = useCallback(() => {
     saver.reset(0); // nothing queued before the reload may be saved over the fresh copy
+    setReporteListo(false);
     setCargada(null);
     setErrorCarga('');
     Promise.all([kpiTransporteApi.config(), kpiTransporteApi.archivos()])
@@ -179,91 +180,49 @@ export function KpiTransportePage() {
       .catch((e: Error) => setAvisoArchivos({ tipo: 'error', texto: `No se pudo quitar: ${e.message}` }));
   };
 
+  /** Status and stored files, drawn by the bridge inside the report's own header (Trello #117). */
+  const snapshot = useMemo(
+    () => buildToolbarSnapshot({ estado, puedeEditar, archivos, avisoArchivos, cargasApp }),
+    [estado, puedeEditar, archivos, avisoArchivos, cargasApp],
+  );
+
+  useEffect(() => {
+    if (reporteListo) frame.current?.contentWindow?.postMessage(uiMessage(snapshot), '*');
+  }, [snapshot, reporteListo]);
+
+  useEffect(() => {
+    const recibirAccion = (event: MessageEvent) => {
+      const pedido = readUiAction(event, frame.current?.contentWindow ?? null);
+      if (!pedido) return;
+      if (pedido.accion === 'reintentar') void saver.retry();
+      else if (pedido.accion === 'recargar') recargar();
+      else if (pedido.accion === 'quitar-archivo') {
+        const { id } = pedido;
+        const archivo = archivos.find((a) => a.id === id);
+        if (archivo) eliminar(archivo);
+      }
+    };
+    window.addEventListener('message', recibirAccion);
+    return () => window.removeEventListener('message', recibirAccion);
+  });
+
   const srcDoc = useMemo(() => (cargada ? buildReportDocument(reportHtml, cargada.config) : ''), [cargada]);
 
+  // The report fills the whole content area with its own header and styles: no
+  // second title, frame or border around it (Trello #117).
   return (
-    <div className="flex h-[calc(100vh-4rem)] flex-col gap-2 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-lg font-semibold">KPI Transporte</h1>
-        {estado && (
-          <div className={`flex items-center gap-2 text-sm ${estado.tipo === 'error' ? 'text-red-600' : 'text-gray-500'}`}>
-            <span>{estado.texto}</span>
-            {estado.tipo === 'error' && puedeEditar && (
-              <>
-                {estado.reintentable && (
-                  <button type="button" className="rounded border px-2 py-0.5 text-gray-700 hover:bg-gray-50" onClick={() => void saver.retry()}>
-                    Reintentar
-                  </button>
-                )}
-                <button type="button" className="rounded border px-2 py-0.5 text-gray-700 hover:bg-gray-50" onClick={recargar}>
-                  Recargar
-                </button>
-              </>
-            )}
-          </div>
-        )}
-      </div>
-      {errorCarga && <p className="text-sm text-red-600">No se pudo cargar la configuración: {errorCarga}</p>}
-      {cargada && (
-        <div className="rounded border bg-white px-3 py-2 text-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <button type="button" className="font-medium text-gray-700 hover:underline" onClick={() => setVerArchivos((v) => !v)}>
-              {verArchivos ? '▾' : '▸'} Archivos del mes guardados ({archivos.length})
-            </button>
-            {avisoArchivos && (
-              <span className={avisoArchivos.tipo === 'error' ? 'text-red-600' : 'text-gray-500'}>{avisoArchivos.texto}</span>
-            )}
-          </div>
-          {cargasApp && (
-            <p className="mt-1 text-gray-500">
-              Cargas de combustible de la app: {cargasApp.incluidas} sumada(s) al reporte
-              {cargasApp.repetidas ? `, ${cargasApp.repetidas} ya estaban en el Google Form` : ''}.
-            </p>
-          )}
-          {cargasApp && cargasApp.sinCamion.length > 0 && (
-            <div className="mt-1 text-amber-700">
-              {cargasApp.sinCamion.length} carga(s) de la app sin camión elegido (entran al reporte sin dominio; corregilas en Logística):
-              <ul className="ml-4 list-disc">
-                {cargasApp.sinCamion.map((c) => (
-                  <li key={c.id}>
-                    {new Date(c.loadedAt).toLocaleString('es-AR')} · {c.driverName ?? 'chofer sin nombre'} · {c.liters} L
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {verArchivos && (
-            archivos.length === 0 ? (
-              <p className="mt-2 text-gray-500">
-                Todavía no hay archivos guardados. {puedeEditar ? 'Cargalos en el reporte (carpeta Inputs o arrastrándolos) y quedan guardados para todos.' : ''}
-              </p>
-            ) : (
-              <ul className="mt-2 max-h-40 divide-y overflow-auto">
-                {archivos.map((a) => (
-                  <li key={a.id} className="flex items-center justify-between gap-2 py-1">
-                    <span className="truncate">{a.fileName}</span>
-                    <span className="flex shrink-0 items-center gap-3 text-gray-500">
-                      <span>{kb(a.size)} · {a.uploadedByName ?? '—'} · {new Date(a.createdAt).toLocaleDateString('es-AR')}</span>
-                      {puedeEditar && (
-                        <button type="button" className="rounded border px-2 py-0.5 text-gray-700 hover:bg-gray-50" onClick={() => eliminar(a)}>
-                          Quitar
-                        </button>
-                      )}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )
-          )}
-        </div>
+    <div className="flex h-full flex-col">
+      {errorCarga && (
+        <p className="p-4 text-sm text-red-600">No se pudo cargar el reporte: {errorCarga}</p>
       )}
+      {!cargada && !errorCarga && <p className="p-4 text-sm text-gray-500">Cargando el reporte…</p>}
       {cargada && (
         <iframe
           ref={frame}
           title="Reporte de combustible, km y velocidad"
           srcDoc={srcDoc}
-          onLoad={alCargarReporte}
-          className="min-h-0 flex-1 rounded border bg-white"
+          onLoad={() => { setReporteListo(true); alCargarReporte(); }}
+          className="block min-h-0 w-full flex-1 border-0"
         />
       )}
     </div>

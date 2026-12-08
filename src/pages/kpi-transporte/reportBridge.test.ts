@@ -308,3 +308,16 @@ describe('readReceiptMessage', () => {
     expect(readReceiptMessage({ source: {} as Window, data }, frame)).toBeNull();
   });
 });
+
+describe('report theme inside the app', () => {
+  it('starts in the light theme like the app when the user never chose one', () => {
+    const { localStorage } = runBridge(buildReportDocument(REPORT, null));
+    expect(localStorage.getItem('lince_combustible_tema')).toBe('light');
+  });
+
+  it('keeps the theme the user chose with the report button', () => {
+    const html = buildReportDocument(REPORT, null);
+    const script = /<script data-kpi-transporte-bridge>([\s\S]*?)<\/script>/.exec(html)![1];
+    expect(script).toContain("getItem('lince_combustible_tema') === null");
+  });
+});
