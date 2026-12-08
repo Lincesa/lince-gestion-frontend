@@ -112,6 +112,9 @@ function bridgeScript(config: ReportConfig | null): string {
   var restoring = false;
   var passThrough = false;
   var waiting = {};
+  // Browsers only let a click open a new tab for a few seconds; past that the
+  // report's window.open would be blocked silently, so the user clicks again.
+  var OPEN_WINDOW_MS = 4000;
   function isReceiptStore(store) {
     try { return store.name === RECEIPTS_STORE && store.transaction.db.name === RECEIPTS_DB; } catch (e) { return false; }
   }
@@ -173,6 +176,7 @@ function bridgeScript(config: ReportConfig | null): string {
     var link = e.target && e.target.closest && e.target.closest('[data-adj-open]');
     if (!link) return;
     var id = link.getAttribute('data-adj-open');
+    var clickedAt = Date.now();
     e.preventDefault();
     e.stopImmediatePropagation();
     hasLocally(id)
@@ -184,6 +188,10 @@ function bridgeScript(config: ReportConfig | null): string {
         });
       })
       .then(function () {
+        if (Date.now() - clickedAt > OPEN_WINDOW_MS) {
+          parent.postMessage({ source: SOURCE, type: 'adjunto', accion: 'listo', id: id }, '*');
+          return;
+        }
         passThrough = true;
         try { link.click(); } finally { passThrough = false; }
       });
@@ -221,7 +229,8 @@ export type ReceiptRecord = { nombre: string; tipo: string; data: string };
 export type ReceiptMessage =
   | { accion: 'guardar'; id: string; rec: ReceiptRecord }
   | { accion: 'quitar'; id: string }
-  | { accion: 'pedir'; id: string };
+  | { accion: 'pedir'; id: string }
+  | { accion: 'listo'; id: string };
 
 /** A receipt the report attached, removed or needs, or null for any other message. */
 export function readReceiptMessage(event: Pick<MessageEvent, 'source' | 'data'>, frame: Window | null): ReceiptMessage | null {
@@ -229,7 +238,7 @@ export function readReceiptMessage(event: Pick<MessageEvent, 'source' | 'data'>,
   const data = event.data as { source?: unknown; type?: unknown; accion?: unknown; id?: unknown; rec?: ReceiptRecord } | null;
   if (!data || data.source !== MESSAGE_SOURCE || data.type !== 'adjunto' || typeof data.id !== 'string') return null;
   if (data.accion === 'guardar' && data.rec && typeof data.rec.data === 'string') return { accion: 'guardar', id: data.id, rec: data.rec };
-  if (data.accion === 'quitar' || data.accion === 'pedir') return { accion: data.accion, id: data.id };
+  if (data.accion === 'quitar' || data.accion === 'pedir' || data.accion === 'listo') return { accion: data.accion, id: data.id };
   return null;
 }
 

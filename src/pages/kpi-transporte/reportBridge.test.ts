@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { GlobalRole, ModuleKey } from '@/types';
 import type { AuthUser } from '@/types';
-import { CONFIG_STORAGE_KEY, buildReportDocument, canEditKpiTransporte, readBridgeMessage } from './reportBridge';
+import { CONFIG_STORAGE_KEY, buildReportDocument, canEditKpiTransporte, readBridgeMessage, readReceiptMessage } from './reportBridge';
 import reportHtml from './reporte-combustible.html?raw';
 
 const REPORT = '<!DOCTYPE html><html><head><title>Reporte</title><script src="x.js"></script></head><body></body></html>';
@@ -279,5 +279,32 @@ describe('receipts bridge', () => {
     const { anchor } = await userOpensReceipt('adj_1_a');
     expect(parent.postMessage).not.toHaveBeenCalled();
     expect(anchor.click).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('receipts fetched slowly', () => {
+  const rec = { nombre: 'ticket.jpg', tipo: 'image/jpeg', data: 'data:image/jpeg;base64,AAA=' };
+
+  it('asks the user to click again instead of opening a receipt the browser would block', async () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000);
+    const { parent, message, userOpensReceipt } = runBridge(buildReportDocument(REPORT, null));
+    const opening = userOpensReceipt('adj_9_z');
+    for (let i = 0; i < 3; i++) await new Promise((r) => setTimeout(r, 0));
+    now.mockReturnValue(1_000 + 6_000); // the reply arrives after the click permission expired
+    await message({ source: parent, data: { source: 'kpi-transporte', type: 'adjunto-data', id: 'adj_9_z', rec } });
+    const { anchor } = await opening;
+    for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0));
+    expect(anchor.click).not.toHaveBeenCalled();
+    expect(parent.postMessage).toHaveBeenLastCalledWith({ source: 'kpi-transporte', type: 'adjunto', accion: 'listo', id: 'adj_9_z' }, '*');
+    now.mockRestore();
+  });
+});
+
+describe('readReceiptMessage', () => {
+  const frame = {} as Window;
+  it('reads receipt messages only from the report frame', () => {
+    const data = { source: 'kpi-transporte', type: 'adjunto', accion: 'listo', id: 'adj_1' };
+    expect(readReceiptMessage({ source: frame, data }, frame)).toEqual({ accion: 'listo', id: 'adj_1' });
+    expect(readReceiptMessage({ source: {} as Window, data }, frame)).toBeNull();
   });
 });

@@ -116,16 +116,20 @@ export function KpiTransportePage() {
           });
         return;
       }
+      if (pedido.accion === 'listo') {
+        setAvisoArchivos({ tipo: 'info', texto: 'El comprobante ya está listo: tocá el 📎 de nuevo para abrirlo.' });
+        return;
+      }
       if (!puedeEditar) {
         setAvisoArchivos({ tipo: 'info', texto: 'Tenés acceso de lectura: los comprobantes que adjuntes se ven solo en esta computadora.' });
         return;
       }
-      const accion = pedido.accion === 'guardar'
-        ? kpiTransporteApi.guardarAdjunto(pedido.id, pedido.rec).then(() => `Comprobante "${pedido.rec.nombre}" guardado para todos.`)
-        : kpiTransporteApi.eliminarAdjunto(pedido.id).then(() => 'Comprobante quitado para todos.');
+      const [accion, fallo] = pedido.accion === 'guardar'
+        ? [kpiTransporteApi.guardarAdjunto(pedido.id, pedido.rec).then(() => `Comprobante "${pedido.rec.nombre}" guardado para todos.`), 'No se guardó el comprobante']
+        : [kpiTransporteApi.eliminarAdjunto(pedido.id).then(() => 'Comprobante quitado para todos.'), 'No se quitó el comprobante'];
       accion
         .then((texto) => setAvisoArchivos({ tipo: 'info', texto }))
-        .catch((e: Error) => setAvisoArchivos({ tipo: 'error', texto: `No se guardó el comprobante: ${e.message}` }));
+        .catch((e: Error) => setAvisoArchivos({ tipo: 'error', texto: `${fallo}: ${e.message}` }));
     };
     window.addEventListener('message', recibirComprobante);
     window.addEventListener('message', recibir);
