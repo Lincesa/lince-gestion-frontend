@@ -7,6 +7,7 @@ import {
   readReceiptMessage, receiptDataMessage,
 } from './reportBridge';
 import { SharedConfigSaver, type SaverEvent } from './sharedConfigSaver';
+import { APP_LOADS_FILE, buildAppLoadsForm, googleFormRows, type AppLoadsForm } from './appLoadsForm';
 
 /** Configuration edits arrive per keystroke; they are saved together after a pause. */
 const SAVE_DELAY_MS = 800;
@@ -54,6 +55,7 @@ export function KpiTransportePage() {
   const [archivos, setArchivos] = useState<KpiTransporteArchivo[]>([]);
   const [avisoArchivos, setAvisoArchivos] = useState<AvisoArchivos | null>(null);
   const [verArchivos, setVerArchivos] = useState(false);
+  const [cargasApp, setCargasApp] = useState<AppLoadsForm | null>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const saver = useMemo(
     () => new SharedConfigSaver(kpiTransporteApi.guardar, (e) => setEstado(estadoDe(e)), SAVE_DELAY_MS),
@@ -145,15 +147,25 @@ export function KpiTransportePage() {
     cargar();
   };
 
-  /** Feeds the stored month files into the report each time it (re)loads. */
+  /**
+   * Feeds the stored month files into the report each time it (re)loads, plus the
+   * drivers' app fuel loads as one more form (Trello #115), minus those already
+   * answered in a stored Google Form.
+   */
   const alCargarReporte = useCallback(() => {
     const target = frame.current?.contentWindow;
-    if (!target || !archivos.length) return;
-    setAvisoArchivos({ tipo: 'info', texto: `Cargando ${archivos.length} archivo(s) guardado(s)…` });
-    descargarTodos(archivos)
-      .then((files) => {
-        target.postMessage(loadFilesMessage(files), '*', files.map((f) => f.bytes));
-        setAvisoArchivos(null);
+    if (!target) return;
+    if (archivos.length) setAvisoArchivos({ tipo: 'info', texto: `Cargando ${archivos.length} archivo(s) guardado(s)…` });
+    Promise.all([descargarTodos(archivos), kpiTransporteApi.cargasApp().catch(() => null)])
+      .then(([files, cargas]) => {
+        const formRows = files.flatMap((f) => {
+          try { return googleFormRows(f.bytes) ?? []; } catch { return []; }
+        });
+        const app = cargas ? buildAppLoadsForm(cargas, formRows) : null;
+        const todos = app?.bytes ? [...files, { name: APP_LOADS_FILE, lastModified: 1, bytes: app.bytes }] : files;
+        if (todos.length) target.postMessage(loadFilesMessage(todos), '*', todos.map((f) => f.bytes));
+        setCargasApp(app);
+        setAvisoArchivos(cargas ? null : { tipo: 'error', texto: 'No se pudieron traer las cargas de combustible de la app.' });
       })
       .catch((e: Error) => setAvisoArchivos({ tipo: 'error', texto: `No se pudieron cargar los archivos guardados: ${e.message}` }));
     // archivos is read when the report loads; later list changes do not reload it
@@ -202,6 +214,24 @@ export function KpiTransportePage() {
               <span className={avisoArchivos.tipo === 'error' ? 'text-red-600' : 'text-gray-500'}>{avisoArchivos.texto}</span>
             )}
           </div>
+          {cargasApp && (
+            <p className="mt-1 text-gray-500">
+              Cargas de combustible de la app: {cargasApp.incluidas} sumada(s) al reporte
+              {cargasApp.repetidas ? `, ${cargasApp.repetidas} ya estaban en el Google Form` : ''}.
+            </p>
+          )}
+          {cargasApp && cargasApp.sinCamion.length > 0 && (
+            <div className="mt-1 text-amber-700">
+              {cargasApp.sinCamion.length} carga(s) de la app sin camión elegido (entran al reporte sin dominio; corregilas en Logística):
+              <ul className="ml-4 list-disc">
+                {cargasApp.sinCamion.map((c) => (
+                  <li key={c.id}>
+                    {new Date(c.loadedAt).toLocaleString('es-AR')} · {c.driverName ?? 'chofer sin nombre'} · {c.liters} L
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {verArchivos && (
             archivos.length === 0 ? (
               <p className="mt-2 text-gray-500">

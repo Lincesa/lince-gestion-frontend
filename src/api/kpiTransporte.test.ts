@@ -91,3 +91,12 @@ describe('kpiTransporteApi receipts', () => {
     expect(apiFetch).toHaveBeenLastCalledWith('/kpi-transporte/adjuntos/adj_1_a', { method: 'DELETE' });
   });
 });
+
+describe('kpiTransporteApi app fuel loads', () => {
+  beforeEach(() => apiFetch.mockReset());
+  it('reads the drivers app fuel loads', async () => {
+    apiFetch.mockResolvedValue([]);
+    await kpiTransporteApi.cargasApp();
+    expect(apiFetch).toHaveBeenLastCalledWith('/kpi-transporte/cargas-app');
+  });
+});

@@ -31,6 +31,21 @@ export interface KpiTransporteAdjunto {
   data: string;
 }
 
+/** A driver's fuel load recorded in the app (Trello #115). */
+export interface CargaApp {
+  id: string;
+  loadedAt: string;
+  liters: number;
+  /** Null when the driver did not choose the truck. */
+  plate: string | null;
+  driverName: string | null;
+  odometerKm: number | null;
+  tankFilled: boolean | null;
+  fuelBrand: string | null;
+  notFilledReason: string | null;
+  placeNote: string | null;
+}
+
 const PATH = '/kpi-transporte/config';
 const RECEIPTS = '/kpi-transporte/adjuntos';
 
@@ -53,6 +68,8 @@ export const kpiTransporteApi = {
     apiFetch<KpiTransporteConfig>(PATH, { method: 'PATCH', body: JSON.stringify({ config, revision }) }),
 
   archivos: () => apiFetch<KpiTransporteArchivo[]>(FILES),
+
+  cargasApp: () => apiFetch<CargaApp[]>('/kpi-transporte/cargas-app'),
 
   contenido: async (id: string): Promise<ArrayBuffer> => {
     const res = await fetch(`${API_BASE_URL}${FILES}/${id}/contenido`, {
