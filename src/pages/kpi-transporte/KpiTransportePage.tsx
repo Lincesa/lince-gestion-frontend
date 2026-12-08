@@ -4,6 +4,7 @@ import { kpiTransporteApi, type KpiTransporteArchivo, type KpiTransporteConfig }
 import reportHtml from './reporte-combustible.html?raw';
 import {
   buildReportDocument, canEditKpiTransporte, loadFilesMessage, readBridgeMessage, readFilesMessage,
+  readReceiptMessage, receiptDataMessage,
 } from './reportBridge';
 import { SharedConfigSaver, type SaverEvent } from './sharedConfigSaver';
 
@@ -102,10 +103,36 @@ export function KpiTransportePage() {
         .catch((e: Error) => setAvisoArchivos({ tipo: 'error', texto: `No se guardaron los archivos: ${e.message}` }));
     };
     window.addEventListener('message', recibirArchivos);
+    const recibirComprobante = (event: MessageEvent) => {
+      const target = frame.current?.contentWindow ?? null;
+      const pedido = readReceiptMessage(event, target);
+      if (!pedido || !target) return;
+      if (pedido.accion === 'pedir') {
+        kpiTransporteApi.adjunto(pedido.id)
+          .then(({ nombre, tipo, data }) => target.postMessage(receiptDataMessage(pedido.id, { nombre, tipo, data }), '*'))
+          .catch(() => {
+            target.postMessage(receiptDataMessage(pedido.id, null), '*');
+            setAvisoArchivos({ tipo: 'error', texto: 'Ese comprobante no está guardado en el sistema.' });
+          });
+        return;
+      }
+      if (!puedeEditar) {
+        setAvisoArchivos({ tipo: 'info', texto: 'Tenés acceso de lectura: los comprobantes que adjuntes se ven solo en esta computadora.' });
+        return;
+      }
+      const accion = pedido.accion === 'guardar'
+        ? kpiTransporteApi.guardarAdjunto(pedido.id, pedido.rec).then(() => `Comprobante "${pedido.rec.nombre}" guardado para todos.`)
+        : kpiTransporteApi.eliminarAdjunto(pedido.id).then(() => 'Comprobante quitado para todos.');
+      accion
+        .then((texto) => setAvisoArchivos({ tipo: 'info', texto }))
+        .catch((e: Error) => setAvisoArchivos({ tipo: 'error', texto: `No se guardó el comprobante: ${e.message}` }));
+    };
+    window.addEventListener('message', recibirComprobante);
     window.addEventListener('message', recibir);
     return () => {
       window.removeEventListener('message', recibir);
       window.removeEventListener('message', recibirArchivos);
+      window.removeEventListener('message', recibirComprobante);
     };
   }, [saver, puedeEditar]);
 

@@ -66,3 +66,28 @@ describe('kpiTransporteApi month files', () => {
     expect(apiFetch).toHaveBeenLastCalledWith('/kpi-transporte/archivos/f-1', { method: 'DELETE' });
   });
 });
+
+describe('kpiTransporteApi receipts', () => {
+  beforeEach(() => apiFetch.mockReset());
+
+  it('reads a stored receipt', async () => {
+    apiFetch.mockResolvedValue({});
+    await kpiTransporteApi.adjunto('adj_1_a');
+    expect(apiFetch).toHaveBeenLastCalledWith('/kpi-transporte/adjuntos/adj_1_a');
+  });
+
+  it('stores a receipt as a file with its name and type', async () => {
+    apiFetch.mockResolvedValue({});
+    await kpiTransporteApi.guardarAdjunto('adj_1_a', { nombre: 'ticket.jpg', tipo: 'image/jpeg', data: 'data:image/jpeg;base64,' + btoa('abc') });
+    const [path, init] = apiFetch.mock.calls[0] as [string, RequestInit & { body: FormData }];
+    expect([path, init.method]).toEqual(['/kpi-transporte/adjuntos/adj_1_a', 'POST']);
+    expect([init.body.get('nombre'), init.body.get('tipo')]).toEqual(['ticket.jpg', 'image/jpeg']);
+    expect(await (init.body.get('archivo') as Blob).text()).toBe('abc');
+  });
+
+  it('removes a receipt', async () => {
+    apiFetch.mockResolvedValue(undefined);
+    await kpiTransporteApi.eliminarAdjunto('adj_1_a');
+    expect(apiFetch).toHaveBeenLastCalledWith('/kpi-transporte/adjuntos/adj_1_a', { method: 'DELETE' });
+  });
+});

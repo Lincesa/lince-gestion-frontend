@@ -24,7 +24,23 @@ export interface ResumenSubida {
   repetidos: number;
 }
 
+/** A receipt as the report keeps it: the data is a data: URL. */
+export interface KpiTransporteAdjunto {
+  nombre: string;
+  tipo: string;
+  data: string;
+}
+
 const PATH = '/kpi-transporte/config';
+const RECEIPTS = '/kpi-transporte/adjuntos';
+
+function dataUrlToBlob(dataUrl: string, tipo: string): Blob {
+  const base64 = dataUrl.slice(dataUrl.indexOf(',') + 1);
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new Blob([bytes], { type: tipo });
+}
 const FILES = '/kpi-transporte/archivos';
 /** Matches the API's per-request limit; a year's folder goes in several requests. */
 const FILES_PER_REQUEST = 20;
@@ -63,6 +79,19 @@ export const kpiTransporteApi = {
     }
     return { archivos, resumen };
   },
+
+  adjunto: (id: string) => apiFetch<KpiTransporteAdjunto & { id: string }>(`${RECEIPTS}/${encodeURIComponent(id)}`),
+
+  /** Sent as a file: a data URL as JSON would be a third larger and hit the body limit. */
+  guardarAdjunto: (id: string, rec: KpiTransporteAdjunto) => {
+    const form = new FormData();
+    form.append('archivo', dataUrlToBlob(rec.data, rec.tipo), rec.nombre);
+    form.append('nombre', rec.nombre);
+    form.append('tipo', rec.tipo);
+    return apiFetch<{ id: string; nombre: string; tipo: string; size: number }>(`${RECEIPTS}/${encodeURIComponent(id)}`, { method: 'POST', body: form });
+  },
+
+  eliminarAdjunto: (id: string) => apiFetch<void>(`${RECEIPTS}/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
   eliminarArchivo: (id: string) => apiFetch<KpiTransporteArchivo[]>(`${FILES}/${id}`, { method: 'DELETE' }),
 };

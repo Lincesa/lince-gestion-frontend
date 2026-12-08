@@ -7,7 +7,38 @@ import reportHtml from './reporte-combustible.html?raw';
 const REPORT = '<!DOCTYPE html><html><head><title>Reporte</title><script src="x.js"></script></head><body></body></html>';
 
 /** Runs the injected bridge against a fake browser and returns its pieces. */
-function runBridge(html: string, tipos: Record<string, string> = {}) {
+/** Minimal in-memory IndexedDB with just what the report and the bridge use. */
+function fakeIndexedDB(initial: Record<string, unknown>) {
+  const data = new Map<string, unknown>(Object.entries(initial));
+  class Store {
+    constructor(public name: string, public transaction: { db: { name: string } }) {}
+    put(value: unknown, key: string) { data.set(key, value); return {}; }
+    delete(key: string) { data.delete(key); return {}; }
+    count(key: string) {
+      const request: { result?: number; onsuccess?: () => void } = {};
+      setTimeout(() => { request.result = data.has(key) ? 1 : 0; request.onsuccess?.(); });
+      return request;
+    }
+  }
+  const indexedDB = {
+    open(name: string) {
+      const request: { result?: unknown; onsuccess?: () => void; onupgradeneeded?: () => void } = {};
+      const db = {
+        name,
+        transaction(store: string) {
+          const tx: { oncomplete?: () => void; objectStore: () => Store } = { objectStore: () => new Store(store, { db }) };
+          setTimeout(() => tx.oncomplete?.());
+          return tx;
+        },
+      };
+      setTimeout(() => { request.result = db; request.onsuccess?.(); });
+      return request;
+    },
+  };
+  return { data, Store, indexedDB, reportStore: (name = 'adj', db = 'lince_combustible_adjuntos') => new Store(name, { db: { name: db } }) };
+}
+
+function runBridge(html: string, tipos: Record<string, string> = {}, receipts: Record<string, unknown> = {}) {
   const script = /<script data-kpi-transporte-bridge>([\s\S]*?)<\/script>/.exec(html)?.[1];
   if (!script) throw new Error('bridge script not injected');
   class FakeStorage {
@@ -54,8 +85,9 @@ function runBridge(html: string, tipos: Record<string, string> = {}) {
   class TrackingFile extends OriginalFile {
     async arrayBuffer() { current = this.name; return super.arrayBuffer(); }
   }
-  new Function('window', 'Storage', 'parent', 'document', 'DataTransfer', 'Event', 'File', script)(
-    window, FakeStorage, parent, document, FakeDataTransfer, FakeEvent, TrackingFile,
+  const idb = fakeIndexedDB(receipts);
+  new Function('window', 'Storage', 'parent', 'document', 'DataTransfer', 'Event', 'File', 'IDBObjectStore', 'indexedDB', script)(
+    window, FakeStorage, parent, document, FakeDataTransfer, FakeEvent, TrackingFile, idb.Store, idb.indexedDB,
   );
   const settle = () => new Promise((r) => setTimeout(r, 0));
   const userPicks = async (files: File[]) => {
@@ -68,7 +100,14 @@ function runBridge(html: string, tipos: Record<string, string> = {}) {
     await settle(); await settle();
   };
   const message = async (event: unknown) => { for (const fn of winListeners.message ?? []) await fn(event); };
-  return { localStorage, parent, window, input, reportReceived, userPicks, userDrops, message };
+  const userOpensReceipt = async (id: string) => {
+    const anchor = { getAttribute: () => id, click: vi.fn() };
+    const event = { target: { closest: (sel: string) => (sel === '[data-adj-open]' ? anchor : null) }, preventDefault: vi.fn(), stopImmediatePropagation: vi.fn() };
+    for (const fn of docListeners.click ?? []) fn(event);
+    for (let i = 0; i < 6; i++) await settle();
+    return { anchor, event };
+  };
+  return { localStorage, parent, window, input, reportReceived, userPicks, userDrops, message, idb, userOpensReceipt, settle };
 }
 
 describe('buildReportDocument', () => {
@@ -189,7 +228,56 @@ describe('the real report', () => {
     expect(reportHtml).toContain('id="inpArchivos"');
     expect(reportHtml).toContain('id="inpCarpeta"');
     expect(reportHtml).toContain('id="drop"');
+    // receipts: IndexedDB names and the link the report renders for each one
+    expect(reportHtml).toContain("indexedDB.open('lince_combustible_adjuntos', 1)");
+    expect(reportHtml).toContain("createObjectStore('adj')");
+    expect(reportHtml).toContain('data-adj-open=');
     const bridge = buildReportDocument('<head></head>', null);
     expect(bridge).not.toMatch(/agregarArchivos|S\.archivos/);
+  });
+});
+
+describe('receipts bridge', () => {
+  const rec = { nombre: 'ticket.jpg', tipo: 'image/jpeg', data: 'data:image/jpeg;base64,AAA=' };
+
+  it('sends the page every receipt the report attaches', () => {
+    const { idb, parent } = runBridge(buildReportDocument(REPORT, null));
+    idb.reportStore().put(rec, 'adj_1_a');
+    expect(parent.postMessage).toHaveBeenCalledWith({ source: 'kpi-transporte', type: 'adjunto', accion: 'guardar', id: 'adj_1_a', rec }, '*');
+  });
+
+  it('ignores writes to any other store', () => {
+    const { idb, parent } = runBridge(buildReportDocument(REPORT, null));
+    idb.reportStore('otro').put(rec, 'adj_1_a');
+    idb.reportStore('adj', 'otra_base').put(rec, 'adj_1_a');
+    expect(parent.postMessage).not.toHaveBeenCalled();
+  });
+
+  it('tells the page when the report removes a receipt', () => {
+    const { idb, parent } = runBridge(buildReportDocument(REPORT, null));
+    idb.reportStore().delete('adj_1_a');
+    expect(parent.postMessage).toHaveBeenCalledWith({ source: 'kpi-transporte', type: 'adjunto', accion: 'quitar', id: 'adj_1_a' }, '*');
+  });
+
+  it('asks the page for a receipt missing on this computer, stores it without sending it back, then opens it', async () => {
+    const { parent, idb, message, userOpensReceipt } = runBridge(buildReportDocument(REPORT, null));
+    const opening = userOpensReceipt('adj_9_z');
+    await new Promise((r) => setTimeout(r, 0));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(parent.postMessage).toHaveBeenCalledWith({ source: 'kpi-transporte', type: 'adjunto', accion: 'pedir', id: 'adj_9_z' }, '*');
+    await message({ source: parent, data: { source: 'kpi-transporte', type: 'adjunto-data', id: 'adj_9_z', rec } });
+    const { anchor, event } = await opening;
+    for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0));
+    expect(event.stopImmediatePropagation).toHaveBeenCalled();
+    expect(idb.data.get('adj_9_z')).toEqual(rec);
+    expect(parent.postMessage).toHaveBeenCalledTimes(1);
+    expect(anchor.click).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens a receipt already on this computer without asking the page', async () => {
+    const { parent, userOpensReceipt } = runBridge(buildReportDocument(REPORT, null), {}, { adj_1_a: rec });
+    const { anchor } = await userOpensReceipt('adj_1_a');
+    expect(parent.postMessage).not.toHaveBeenCalled();
+    expect(anchor.click).toHaveBeenCalledTimes(1);
   });
 });

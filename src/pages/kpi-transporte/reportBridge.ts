@@ -102,6 +102,101 @@ function bridgeScript(config: ReportConfig | null): string {
       feeding = false;
     }
   });
+
+  // Receipts (Trello #114). The report keeps them in IndexedDB
+  // 'lince_combustible_adjuntos' / 'adj' as { nombre, tipo, data }. Writes and
+  // deletes there are sent to the page; a receipt missing on this computer is
+  // fetched from the page when its link is opened, then the report opens it.
+  var RECEIPTS_DB = 'lince_combustible_adjuntos';
+  var RECEIPTS_STORE = 'adj';
+  var restoring = false;
+  var passThrough = false;
+  var waiting = {};
+  function isReceiptStore(store) {
+    try { return store.name === RECEIPTS_STORE && store.transaction.db.name === RECEIPTS_DB; } catch (e) { return false; }
+  }
+  var putReceipt = IDBObjectStore.prototype.put;
+  var deleteReceipt = IDBObjectStore.prototype.delete;
+  IDBObjectStore.prototype.put = function (value, key) {
+    var request = putReceipt.apply(this, arguments);
+    if (!restoring && isReceiptStore(this) && typeof key === 'string' && value && typeof value.data === 'string') {
+      parent.postMessage({ source: SOURCE, type: 'adjunto', accion: 'guardar', id: key,
+        rec: { nombre: value.nombre, tipo: value.tipo, data: value.data } }, '*');
+    }
+    return request;
+  };
+  IDBObjectStore.prototype.delete = function (key) {
+    var request = deleteReceipt.apply(this, arguments);
+    if (!restoring && isReceiptStore(this) && typeof key === 'string') {
+      parent.postMessage({ source: SOURCE, type: 'adjunto', accion: 'quitar', id: key }, '*');
+    }
+    return request;
+  };
+  function openReceipts() {
+    return new Promise(function (done) {
+      try {
+        var request = indexedDB.open(RECEIPTS_DB, 1);
+        request.onupgradeneeded = function () { request.result.createObjectStore(RECEIPTS_STORE); };
+        request.onsuccess = function () { done(request.result); };
+        request.onerror = function () { done(null); };
+      } catch (e) { done(null); }
+    });
+  }
+  function hasLocally(id) {
+    return openReceipts().then(function (db) {
+      return new Promise(function (done) {
+        if (!db) return done(false);
+        try {
+          var count = db.transaction(RECEIPTS_STORE, 'readonly').objectStore(RECEIPTS_STORE).count(id);
+          count.onsuccess = function () { done(count.result > 0); };
+          count.onerror = function () { done(false); };
+        } catch (e) { done(false); }
+      });
+    });
+  }
+  function keepLocally(id, rec) {
+    return openReceipts().then(function (db) {
+      return new Promise(function (done) {
+        if (!db || !rec) return done();
+        try {
+          var tx = db.transaction(RECEIPTS_STORE, 'readwrite');
+          restoring = true;
+          try { tx.objectStore(RECEIPTS_STORE).put(rec, id); } finally { restoring = false; }
+          tx.oncomplete = function () { done(); };
+          tx.onerror = function () { done(); };
+        } catch (e) { done(); }
+      });
+    });
+  }
+  document.addEventListener('click', function (e) {
+    if (passThrough) return;
+    var link = e.target && e.target.closest && e.target.closest('[data-adj-open]');
+    if (!link) return;
+    var id = link.getAttribute('data-adj-open');
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    hasLocally(id)
+      .then(function (local) {
+        if (local) return;
+        return new Promise(function (done) {
+          waiting[id] = done;
+          parent.postMessage({ source: SOURCE, type: 'adjunto', accion: 'pedir', id: id }, '*');
+        });
+      })
+      .then(function () {
+        passThrough = true;
+        try { link.click(); } finally { passThrough = false; }
+      });
+  }, true);
+  window.addEventListener('message', function (event) {
+    var data = event.data;
+    if (event.source !== parent || !data || data.source !== SOURCE || data.type !== 'adjunto-data') return;
+    keepLocally(data.id, data.rec).then(function () {
+      var done = waiting[data.id];
+      delete waiting[data.id];
+      if (done) done();
+    });
+  });
 })();`;
 }
 
@@ -120,6 +215,27 @@ export function readFilesMessage(event: Pick<MessageEvent, 'source' | 'data'>, f
   const data = event.data as { source?: unknown; type?: unknown; files?: unknown } | null;
   if (!data || data.source !== MESSAGE_SOURCE || data.type !== 'files' || !Array.isArray(data.files)) return null;
   return data.files.filter((f): f is File => f instanceof File);
+}
+
+export type ReceiptRecord = { nombre: string; tipo: string; data: string };
+export type ReceiptMessage =
+  | { accion: 'guardar'; id: string; rec: ReceiptRecord }
+  | { accion: 'quitar'; id: string }
+  | { accion: 'pedir'; id: string };
+
+/** A receipt the report attached, removed or needs, or null for any other message. */
+export function readReceiptMessage(event: Pick<MessageEvent, 'source' | 'data'>, frame: Window | null): ReceiptMessage | null {
+  if (!frame || event.source !== frame) return null;
+  const data = event.data as { source?: unknown; type?: unknown; accion?: unknown; id?: unknown; rec?: ReceiptRecord } | null;
+  if (!data || data.source !== MESSAGE_SOURCE || data.type !== 'adjunto' || typeof data.id !== 'string') return null;
+  if (data.accion === 'guardar' && data.rec && typeof data.rec.data === 'string') return { accion: 'guardar', id: data.id, rec: data.rec };
+  if (data.accion === 'quitar' || data.accion === 'pedir') return { accion: data.accion, id: data.id };
+  return null;
+}
+
+/** Answer to a receipt request: the stored receipt, or null when it is not stored. */
+export function receiptDataMessage(id: string, rec: ReceiptRecord | null) {
+  return { source: MESSAGE_SOURCE, type: 'adjunto-data', id, rec };
 }
 
 /** Message that feeds stored month files into the report. */
