@@ -232,7 +232,12 @@ describe('the real report', () => {
     expect(reportHtml).toContain("indexedDB.open('lince_combustible_adjuntos', 1)");
     expect(reportHtml).toContain("createObjectStore('adj')");
     expect(reportHtml).toContain('data-adj-open=');
+    // look: the header row the toolbar joins, and the sentence about local-only files that is no longer true
+    expect(reportHtml).toContain('<div class="top-row">');
+    expect(reportHtml).toContain('<p class="hint">Los archivos se procesan en esta computadora: no se suben a ningún servidor. ');
     const bridge = buildReportDocument('<head></head>', null);
+    expect(bridge).toContain('no se suben a ningún servidor');
+    expect(bridge).toContain('quedan guardados en el sistema');
     expect(bridge).not.toMatch(/agregarArchivos|S\.archivos/);
   });
 });

@@ -225,8 +225,9 @@ function bridgeScript(config: ReportConfig | null): string {
     var row = document.querySelector('header.top .top-row');
     var tema = document.getElementById('btnTema');
     if (!row || !tema) return null;
-    var estado = el('span', 'kpi-estado');
-    estado.style.cssText = 'font-size:12px;opacity:.85;max-width:380px;line-height:1.3';
+    // Status as one more subtitle line, so the report's button row keeps its layout.
+    var estado = el('div', 'sub kpi-estado');
+    estado.style.cssText = 'margin-top:2px';
     var boton = el('button', 'btn btn-ghost');
     boton.type = 'button';
     var panel = el('div', 'card kpi-panel');
@@ -240,8 +241,16 @@ function bridgeScript(config: ReportConfig | null): string {
     document.addEventListener('click', function (e) {
       if (panel.style.display !== 'none' && !panel.contains(e.target) && e.target !== boton) panel.style.display = 'none';
     });
-    row.insertBefore(estado, tema);
+    (row.firstElementChild || row).appendChild(estado);
     row.insertBefore(boton, tema);
+    // Month files are now stored for everyone (Trello #113): fix the report's note.
+    var nota = document.querySelector('p.hint');
+    var texto = nota && nota.firstChild;
+    var viejo = 'Los archivos se procesan en esta computadora: no se suben a ningún servidor. ';
+    if (texto && texto.nodeType === 3 && texto.data.indexOf(viejo) === 0) {
+      texto.data = 'Los archivos del mes quedan guardados en el sistema y se cargan solos para todos los que entran a KPI Transporte. '
+        + texto.data.slice(viejo.length);
+    }
     document.body.appendChild(panel);
     toolbar = { estado: estado, boton: boton, panel: panel };
     return toolbar;
