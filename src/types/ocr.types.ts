@@ -175,6 +175,7 @@ export interface FilterDocumentsParams {
   remitoDateFrom?:   string;
   remitoDateTo?:     string;
   annulled?:         AnnulledFilter;
+  commented?:        AnnulledFilter;
   sortBy?:           'createdAt' | 'nroRemito';
   sortOrder?:        'ASC' | 'DESC';
   page?:             number;

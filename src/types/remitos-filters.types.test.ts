@@ -49,3 +49,16 @@ describe('annulled filter', () => {
     expect(hasRemitoExportFilters({ annulled: undefined })).toBe(false);
   });
 });
+
+describe('commented filter (Trello #106)', () => {
+  it('counts the commented filter as an applied and exportable filter', () => {
+    expect(countActiveRemitoFilters({ commented: 'only' })).toBe(1);
+    expect(countActiveRemitoFilters({ commented: 'exclude', annulled: 'only' })).toBe(2);
+    expect(hasRemitoExportFilters({ commented: 'only' })).toBe(true);
+  });
+
+  it('treats a missing commented filter as "todos"', () => {
+    expect(countActiveRemitoFilters({ commented: undefined })).toBe(0);
+    expect(hasRemitoExportFilters({ commented: undefined })).toBe(false);
+  });
+});

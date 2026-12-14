@@ -79,6 +79,7 @@ export interface ListRemitosParams {
   remitoDateFrom?: string;
   remitoDateTo?: string;
   annulled?: AnnulledFilter;
+  commented?: AnnulledFilter;
   sortBy?: 'createdAt' | 'nroRemito';
   sortOrder?: 'ASC' | 'DESC';
 }
@@ -133,6 +134,7 @@ export const logisticaApi = {
     if (params.remitoDateFrom)  qs.set('remitoDateFrom',  params.remitoDateFrom);
     if (params.remitoDateTo)    qs.set('remitoDateTo',    params.remitoDateTo);
     if (params.annulled)        qs.set('annulled',        params.annulled);
+    if (params.commented)       qs.set('commented',       params.commented);
     if (params.sortBy)          qs.set('sortBy',          params.sortBy);
     if (params.sortOrder)       qs.set('sortOrder',       params.sortOrder);
     const query = qs.toString();
@@ -163,6 +165,7 @@ export const logisticaApi = {
     if (params.remitoDateFrom)  qs.set('remitoDateFrom',  params.remitoDateFrom);
     if (params.remitoDateTo)    qs.set('remitoDateTo',    params.remitoDateTo);
     if (params.annulled)        qs.set('annulled',        params.annulled);
+    if (params.commented)       qs.set('commented',       params.commented);
     if (params.sortBy)          qs.set('sortBy',          params.sortBy);
     if (params.sortOrder)       qs.set('sortOrder',       params.sortOrder);
     const query = qs.toString();

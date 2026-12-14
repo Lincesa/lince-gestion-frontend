@@ -64,6 +64,26 @@ describe('remito void and comments API', () => {
     expect(get).toHaveBeenCalledWith('/logistica/remitos?page=1&annulled=exclude');
   });
 
+  it('sends the commented filter in the OCR and logistica list queries (Trello #106)', async () => {
+    await ocr.getDocuments({ commented: 'only' });
+    expect(get).toHaveBeenCalledWith('/ocr/documents?commented=only');
+
+    await logisticaApi.listRemitos({ page: 1, commented: 'exclude' });
+    expect(get).toHaveBeenCalledWith('/logistica/remitos?page=1&commented=exclude');
+  });
+
+  it('sends the commented filter in the logistica export (Trello #106)', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      blob: () => Promise.resolve(new Blob()),
+      headers: new Headers(),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    await logisticaApi.exportRemitos({ commented: 'only' });
+    expect(fetchMock.mock.calls[0][0]).toBe('http://api.test/logistica/remitos/export?commented=only');
+    vi.unstubAllGlobals();
+  });
+
   it('keeps the logistica list query unchanged without the annulled filter', async () => {
     await logisticaApi.listRemitos({ page: 2, limit: 20 });
     expect(get).toHaveBeenCalledWith('/logistica/remitos?page=2&limit=20');

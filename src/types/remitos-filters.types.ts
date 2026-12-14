@@ -25,6 +25,8 @@ export interface RemitosFilterValues {
   remitoDateTo?: string;
   /** Voided remitos: 'only' or 'exclude'; absent means all. */
   annulled?: 'only' | 'exclude';
+  /** Commented remitos: 'only' or 'exclude'; absent means all (Trello #106). */
+  commented?: 'only' | 'exclude';
   page?: number;
   limit?: number;
 }
@@ -85,6 +87,7 @@ export function countActiveRemitoFilters(filters: RemitosFilterValues): number {
     filters.remitoDateFrom,
     filters.remitoDateTo,
     filters.annulled,
+    filters.commented,
   ].filter(Boolean).length;
 }
 
@@ -106,7 +109,8 @@ export function hasRemitoExportFilters(filters: RemitosFilterValues): boolean {
     || filters.presenceState
     || filters.remitoDateFrom
     || filters.remitoDateTo
-    || filters.annulled,
+    || filters.annulled
+    || filters.commented,
   );
 }
 

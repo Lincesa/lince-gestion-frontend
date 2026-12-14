@@ -93,6 +93,7 @@ export function RemitosFiltersBar({
       remitoDateFrom: undefined,
       remitoDateTo: undefined,
       annulled: undefined,
+      commented: undefined,
     });
     onNroRemitoInputChange('');
     if (clienteDebounceRef.current) clearTimeout(clienteDebounceRef.current);
@@ -357,6 +358,19 @@ export function RemitosFiltersBar({
                 <option value="">Todos</option>
                 <option value="only">Solo anulados</option>
                 <option value="exclude">Excluir anulados</option>
+              </select>
+            </label>
+            <label className="space-y-1.5 min-w-0">
+              <span className={labelTextClass(!!values.commented)}>Comentados</span>
+              <select
+                value={values.commented ?? ''}
+                onChange={(e) => patch({ commented: (e.target.value || undefined) as RemitosFilterValues['commented'] })}
+                data-active={values.commented ? 'true' : undefined}
+                className={filterFieldClass(!!values.commented, 'w-full')}
+              >
+                <option value="">Todos</option>
+                <option value="only">Solo comentados</option>
+                <option value="exclude">Sin comentarios</option>
               </select>
             </label>
           </div>
