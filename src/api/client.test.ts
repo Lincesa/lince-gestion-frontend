@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { apiFetch } from './client';
+import { apiFetch, configureApiClient } from './client';
 
 function respond(status: number, body: string | null) {
   vi.stubGlobal('fetch', vi.fn(async () => new Response(body, { status })));
@@ -33,5 +33,45 @@ describe('apiFetch response body', () => {
   it('still throws "Error desconocido" on an error with an empty body', async () => {
     respond(500, '');
     await expect(apiFetch('/x')).rejects.toThrow('Error desconocido');
+  });
+  it('resolves undefined on a 201 with an empty body', async () => {
+    respond(201, '');
+    await expect(apiFetch('/x', { method: 'POST' })).resolves.toBeUndefined();
+  });
+
+  it('still rejects a 200 with a non-JSON body', async () => {
+    respond(200, '<html>hi</html>');
+    await expect(apiFetch('/x')).rejects.toThrow(SyntaxError);
+  });
+
+  it('keeps the error fallbacks for invalid and message-less error bodies', async () => {
+    respond(500, '<html>oops</html>');
+    await expect(apiFetch('/x')).rejects.toThrow('Error desconocido');
+    respond(500, JSON.stringify({ error: 'x' }));
+    await expect(apiFetch('/x')).rejects.toThrow('Error 500');
+  });
+
+  it('resolves undefined when the retried request after a 401 refresh returns an empty 200', async () => {
+    const setTokens = vi.fn();
+    configureApiClient(() => ({ accessToken: 'old', refreshToken: 'r' }), {
+      setAccessToken: vi.fn(),
+      setTokens,
+      clearAuth: vi.fn(),
+    });
+    let n = 0;
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      n++;
+      if (url.endsWith('/auth/refresh')) {
+        return new Response('{"accessToken":"new","refreshToken":"r2"}', { status: 200 });
+      }
+      return n === 1 ? new Response('{"message":"Unauthorized"}', { status: 401 }) : new Response('', { status: 200 });
+    }));
+    await expect(apiFetch('/soporte-it/equipos/eq-1', { method: 'DELETE' })).resolves.toBeUndefined();
+    expect(setTokens).toHaveBeenCalledWith({ accessToken: 'new', refreshToken: 'r2' });
+    configureApiClient(() => ({ accessToken: null, refreshToken: null }), {
+      setAccessToken: () => {},
+      setTokens: () => {},
+      clearAuth: () => {},
+    });
   });
 });
