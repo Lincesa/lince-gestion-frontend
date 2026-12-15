@@ -82,6 +82,14 @@ export interface EquipoResumen {
   estado: EstadoEquipo;
 }
 
+export interface IncidenteComentario {
+  id: string;
+  texto: string;
+  deSoporte: boolean;
+  autor: { id: string; name: string } | null;
+  createdAt: string;
+}
+
 export interface Incidente {
   id: string;
   numeroReporte: number;

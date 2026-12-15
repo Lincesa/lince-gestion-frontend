@@ -3,6 +3,7 @@ import type {
   Equipo,
   EquipoAsignacion,
   Incidente,
+  IncidenteComentario,
   Relevamiento,
   CreateEquipoPayload,
   UpdateEquipoPayload,
@@ -42,6 +43,10 @@ export const soporteItApi = {
   updateIncidenteEstado: (id: string, payload: UpdateIncidentePayload) =>
     api.patch<Incidente>(`${BASE}/incidentes/${id}`, payload),
   deleteIncidente: (id: string) => api.delete<void>(`${BASE}/incidentes/${id}`),
+
+  getComentarios: (id: string) => api.get<IncidenteComentario[]>(`${BASE}/incidentes/${id}/comentarios`),
+  createComentario: (id: string, texto: string) =>
+    api.post<IncidenteComentario>(`${BASE}/incidentes/${id}/comentarios`, { texto }),
 
   // Relevamientos
   getRelevamiento: (id: string) =>

@@ -5,6 +5,7 @@ import { useAppDispatch, useAppSelector } from '@/store';
 import { fetchIncidente } from '@/store/soporte-it/incidentesSlice';
 import { fetchRelevamientoByIncidente } from '@/store/soporte-it/relevamientosSlice';
 import type { EstadoIncidente, UrgenciaIncidente } from '@/types/soporte-it.types';
+import { IncidenteComentarios } from '@/components/soporte-it/IncidenteComentarios';
 import { formatEquipoLabel } from '@/utils/soporteItEquipo';
 
 const URGENCIA_COLORS: Record<UrgenciaIncidente, string> = {
@@ -82,6 +83,8 @@ export function IncidenteUserDetailPage() {
         <Row label="Aplicaciones afectadas" value={incidente.aplicacionesAfectadas} />
         <Row label="Acciones previas" value={incidente.accionesPrevias} />
       </div>
+
+      <IncidenteComentarios incidenteId={incidente.id} />
 
       {relevamiento ? (
         <div className="rounded-lg border border-border overflow-hidden">

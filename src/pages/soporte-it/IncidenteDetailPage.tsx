@@ -21,6 +21,7 @@ import type {
   RelevamientoItemPayload,
   UpdateRelevamientoPayload,
 } from '@/types/soporte-it.types';
+import { IncidenteComentarios } from '@/components/soporte-it/IncidenteComentarios';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Label } from '@/components/ui/Label';
@@ -313,6 +314,8 @@ export function IncidenteDetailPage() {
         <Row label="Equipo" value={eq ? ([eq.tipo === 'celular' ? 'Celular' : 'Notebook', eq.hostname || eq.imei || eq.modelo].filter(Boolean).join(' · ') || eq.id) : undefined} />
         <Row label="Estado" value={eq?.estado} />
       </div>
+
+      <IncidenteComentarios incidenteId={incidente.id} />
 
       {/* Relevamiento técnico */}
       <div className="rounded-lg border border-border overflow-hidden">
