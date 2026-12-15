@@ -93,8 +93,10 @@ export async function apiFetch<T = unknown>(
     throw new Error(message);
   }
 
+  // 204, or a 200 with an empty body (Nest handlers returning void, e.g. DELETE).
   if (res.status === 204) return undefined as T;
-  return res.json() as Promise<T>;
+  const text = await res.text();
+  return (text ? JSON.parse(text) : undefined) as T;
 }
 
 /** Returns the current access token for raw fetch calls (file downloads, etc.) */
