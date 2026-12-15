@@ -33,6 +33,7 @@ import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Input } from '@/components/ui/Input';
 import { Label } from '@/components/ui/Label';
+import { UserPicker } from '@/components/soporte-it/UserPicker';
 import { Select } from '@/components/ui/Select';
 
 const ESTADO_LABELS: Record<EstadoEquipo, string> = {
@@ -651,17 +652,7 @@ export function EquiposPage() {
         <div className="space-y-4">
           <div>
             <Label>Usuario plataforma</Label>
-            <Select
-              value={assignUserId}
-              onChange={(e) => setAssignUserId(e.target.value)}
-            >
-              <option value="">Seleccionar...</option>
-              {users.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.name} ({u.email})
-                </option>
-              ))}
-            </Select>
+            <UserPicker users={users} value={assignUserId} onChange={setAssignUserId} />
           </div>
           <div>
             <Label>Motivo (opcional)</Label>
