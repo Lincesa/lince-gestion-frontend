@@ -25,6 +25,7 @@ import { Dialog } from '@/components/ui/Dialog';
 import { Input } from '@/components/ui/Input';
 import { Label } from '@/components/ui/Label';
 import { UserPicker } from '@/components/soporte-it/UserPicker';
+import { assignableUsers } from '@/utils/userSearch';
 
 const ESTADO_LABELS: Record<EstadoEquipo, string> = {
   disponible: 'Disponible',
@@ -387,7 +388,7 @@ export function EquipoDetailPage() {
         <div className="space-y-4">
           <div>
             <Label>Usuario plataforma</Label>
-            <UserPicker users={users} value={assignUserId} onChange={setAssignUserId} />
+            <UserPicker users={assignableUsers(users)} value={assignUserId} onChange={setAssignUserId} />
           </div>
           <div>
             <Label>Motivo (opcional)</Label>
