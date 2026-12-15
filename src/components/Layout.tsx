@@ -3,6 +3,7 @@ import { LogOut, Menu } from 'lucide-react';
 import type { AuthUser } from '@/types';
 import { DarkModeToggle } from './ui/DarkModeToggle';
 import { Sidebar } from './Sidebar';
+import { NotificationBell } from './NotificationBell';
 
 interface LayoutProps {
   user: AuthUser;
@@ -30,6 +31,7 @@ export function Layout({ user, onLogout, children }: LayoutProps) {
         </div>
         <div className="flex items-center gap-2">
           <span className="text-sm text-muted-foreground hidden sm:block">{user.name}</span>
+          <NotificationBell />
           <DarkModeToggle />
           <button
             onClick={onLogout}
