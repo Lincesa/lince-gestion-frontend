@@ -28,7 +28,7 @@ export function searchUsers<T extends { id: string; name: string; email: string 
   }).filter((item) => Number.isFinite(item.rank)).sort((a, b) => a.rank - b.rank || a.index - b.index).slice(0, limit).map((item) => item.user);
 }
 
-/** Users that can be assigned an equipo: every account except Logística's drivers (TRANSPORTE). */
+/** Users that can be assigned an equipo: office staff only, never Logística drivers (TRANSPORTE) or gate accounts (TAG). */
 export function assignableUsers<T extends { profile?: string | null }>(users: T[]): T[] {
-  return users.filter((user) => user.profile !== 'TRANSPORTE');
+  return users.filter((user) => !user.profile || user.profile === 'STAFF');
 }

@@ -15,6 +15,16 @@ export const usersApi = {
     return api.get<PaginatedResponse<UserDto>>(`/users${qs ? `?${qs}` : ''}`);
   },
 
+  /** Every user matching the filters: walks all pages of 100, the backend's maximum page size. */
+  async listAll(params: Omit<UsersListParams, 'page' | 'limit'> = {}): Promise<UserDto[]> {
+    const users: UserDto[] = [];
+    for (let page = 1; ; page++) {
+      const res = await usersApi.list({ ...params, page, limit: 100 });
+      users.push(...res.data);
+      if (page >= res.totalPages || res.data.length === 0) return users;
+    }
+  },
+
   get(id: string): Promise<UserDto> {
     return api.get<UserDto>(`/users/${id}`);
   },

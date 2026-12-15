@@ -28,7 +28,7 @@ describe('searchUsers', () => {
 });
 
 describe('assignableUsers', () => {
-  it('drops driver accounts (TRANSPORTE) and keeps staff and other profiles in order', async () => {
+  it('keeps only office staff: drops drivers (TRANSPORTE) and gate accounts (TAG), in order', async () => {
     const { assignableUsers } = await import('./userSearch');
     const users = [
       { id: '1', name: 'Ana', email: 'ana@lincesa.com.ar', profile: 'STAFF' },
@@ -36,6 +36,6 @@ describe('assignableUsers', () => {
       { id: '3', name: 'Garita', email: 'tag@x.com', profile: 'TAG' },
       { id: '4', name: 'Sin perfil', email: 'old@x.com' },
     ];
-    expect(assignableUsers(users).map((u) => u.id)).toEqual(['1', '3', '4']);
+    expect(assignableUsers(users).map((u) => u.id)).toEqual(['1', '4']);
   });
 });

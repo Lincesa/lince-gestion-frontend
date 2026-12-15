@@ -26,6 +26,8 @@ import { Input } from '@/components/ui/Input';
 import { Label } from '@/components/ui/Label';
 import { UserPicker } from '@/components/soporte-it/UserPicker';
 import { assignableUsers } from '@/utils/userSearch';
+import { usersApi } from '@/api/users';
+import type { UserDto } from '@/types/user.types';
 
 const ESTADO_LABELS: Record<EstadoEquipo, string> = {
   disponible: 'Disponible',
@@ -87,6 +89,17 @@ export function EquipoDetailPage() {
   const equipo = useAppSelector((s) => s.equipos.selected);
   const incidentes = useAppSelector((s) => s.incidentes.items);
   const users = useAppSelector((s) => s.users.list);
+  // The assign picker loads every staff user on its own: the shared list above is capped by the backend.
+  const [staffUsers, setStaffUsers] = useState<UserDto[]>([]);
+  useEffect(() => {
+    let active = true;
+    usersApi.listAll({ profile: 'STAFF' as UserDto['profile'] }).then(
+      (list) => { if (active) setStaffUsers(list); },
+      () => { if (active) setStaffUsers(assignableUsers(users)); },
+    );
+    return () => { active = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const canManageSoporteIt = isSoporteItAdmin(user);
   const [asignaciones, setAsignaciones] = useState<EquipoAsignacion[]>([]);
   const [showAsignar, setShowAsignar] = useState(false);
@@ -388,7 +401,7 @@ export function EquipoDetailPage() {
         <div className="space-y-4">
           <div>
             <Label>Usuario plataforma</Label>
-            <UserPicker users={assignableUsers(users)} value={assignUserId} onChange={setAssignUserId} />
+            <UserPicker users={assignableUsers(staffUsers)} value={assignUserId} onChange={setAssignUserId} />
           </div>
           <div>
             <Label>Motivo (opcional)</Label>
