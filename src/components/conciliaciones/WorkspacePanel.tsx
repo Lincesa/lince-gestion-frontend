@@ -173,12 +173,6 @@ export function WorkspacePanel({ matches, unmatchedSystem, unmatchedExtract, sys
     setWorkItems(newItems);
   };
 
-  const handleStatusChange = (id: string, status: 'OVERDUE' | 'DEFERRED') => {
-    const newItems = new Map(workItems);
-    newItems.set(id, { area: workItems.get(id)?.area || '', status, note: workItems.get(id)?.note || '' });
-    setWorkItems(newItems);
-  };
-
   const handleNoteChange = (id: string, note: string) => {
     const newItems = new Map(workItems);
     const current = workItems.get(id);
@@ -217,8 +211,8 @@ export function WorkspacePanel({ matches, unmatchedSystem, unmatchedExtract, sys
   };
 
   const pendingCount = Array.from(workItems.values()).filter((i) => i.area).length;
-  const overdueCount = allIncorrect.filter((i) => (workItems.get(i.id)?.status || i.status) === 'OVERDUE').length;
-  const deferredCount = allIncorrect.filter((i) => (workItems.get(i.id)?.status || i.status) === 'DEFERRED').length;
+  const overdueCount = allIncorrect.filter((i) => i.status === 'OVERDUE').length;
+  const deferredCount = allIncorrect.filter((i) => i.status === 'DEFERRED').length;
   const carriedPendingBySystemLineId = useMemo(() => new Map(
     pendingItems
       .filter((pending) => pending.status !== 'RESOLVED' && pending.systemLineId && hasCarryoverContext(pending))
@@ -385,7 +379,6 @@ export function WorkspacePanel({ matches, unmatchedSystem, unmatchedExtract, sys
                   const sys = item.systemLine;
                   if (!sys) return null;
                   const workData = workItems.get(item.id);
-                  const currentStatus = workData?.status ?? item.status;
                   const carriedPending = carriedPendingBySystemLineId.get(item.id);
                   const unmatchedMeta = unmatchedSystem.find((u) => u.systemLineId === item.id);
                   return (
@@ -398,10 +391,15 @@ export function WorkspacePanel({ matches, unmatchedSystem, unmatchedExtract, sys
                       <TableCell>{formatCalendarDate(sys.dueDate)}</TableCell>
                       <TableCell>${sys.amount.toFixed(2)}</TableCell>
                       <TableCell>
-                        <Select value={currentStatus} onChange={(e) => handleStatusChange(item.id, e.target.value as 'OVERDUE' | 'DEFERRED')} className="w-28" disabled={!onSave}>
-                          <option value="OVERDUE">Vencido</option>
-                          <option value="DEFERRED">Diferido</option>
-                        </Select>
+                        {/* Read-only: the server derives it from the due date and the cut date. */}
+                        <span
+                          title="Se calcula con el vencimiento y la fecha de corte"
+                          className={item.status === 'OVERDUE'
+                            ? 'inline-block rounded px-2 py-0.5 text-xs font-medium bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
+                            : 'inline-block rounded px-2 py-0.5 text-xs font-medium bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200'}
+                        >
+                          {item.status === 'OVERDUE' ? 'Vencido' : 'Diferido'}
+                        </span>
                       </TableCell>
                       <TableCell>
                         <Select value={workData?.area || ''} onChange={(e) => handleAreaChange(item.id, e.target.value)} className="w-32" disabled={!onSave}>
