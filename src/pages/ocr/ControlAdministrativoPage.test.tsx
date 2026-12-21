@@ -7,7 +7,7 @@ import { exportConciliation, getConciliation, getMaserImports, uploadMaserImport
 import type { Conciliation, MaserImport, MaserRow, WebRow } from '@/types/controlAdministrativo.types';
 import { ControlAdministrativoPage } from './ControlAdministrativoPage';
 import { ConciliationResults } from './components/ConciliationResults';
-import { MaserImportCard, MonthClosePlaceholder } from './components/ControlAdministrativoCards';
+import { MaserImportCard } from './components/ControlAdministrativoCards';
 import { OcrLayout } from './OcrLayout';
 
 const { auth, createBrowserRouter } = vi.hoisted(() => ({
@@ -80,10 +80,9 @@ describe('Control administrativo', () => {
     expect(admin).toContain('MASER Lercara');
   });
 
-  it('shows the last import metadata and the planned month-close rule', () => {
+  it('shows the last import metadata', () => {
     const summary = renderToStaticMarkup(<MaserImportCard company="LERCARA" latest={maserImport} />);
     for (const value of ['noviembre.xls', 'noviembre de 2026', '36', '2', '04/12/2026', 'admin@example.test']) expect(summary).toContain(value);
-    expect(renderToStaticMarkup(<MonthClosePlaceholder />)).toContain('Un remito está listo para el cierre cuando tiene foto, firma y fue recibido en la oficina, y no tiene pendientes. La aclaración y el DNI no frenan el cierre.');
   });
 
   it('turns the remito number into a link to the web photo only when the row has a web remito', () => {

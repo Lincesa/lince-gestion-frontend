@@ -1,5 +1,5 @@
 import { useRef, type FormEvent, type KeyboardEvent } from 'react';
-import { CalendarCheck, Upload } from 'lucide-react';
+import { Upload } from 'lucide-react';
 import type { MaserCompany, MaserImport } from '@/types/controlAdministrativo.types';
 import { formatEsArDateTime } from '@/utils/remitoAnnul';
 
@@ -53,18 +53,6 @@ export function MaserImportCard({ company, latest, onUpload, disabled = false, u
           </button>
         </form>
       )}
-    </section>
-  );
-}
-
-export function MonthClosePlaceholder() {
-  return (
-    <section className={cardClass}>
-      <h2 className="flex items-center gap-2 font-semibold">
-        <CalendarCheck className="h-5 w-5 text-primary" aria-hidden="true" /> Cierre de mes
-      </h2>
-      <p className="mt-2 text-sm text-muted-foreground">El cierre de mes va a estar disponible en una próxima etapa.</p>
-      <p className="mt-2 text-sm">Un remito está listo para el cierre cuando tiene foto, firma y fue recibido en la oficina, y no tiene pendientes. La aclaración y el DNI no frenan el cierre.</p>
     </section>
   );
 }

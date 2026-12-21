@@ -68,3 +68,44 @@ export interface Conciliation {
   webInvalidNumbers: WebRow[];
   webMatchesAnnulled: ConciliationPair[];
 }
+
+export type PendingReason = 'FALTANTE' | 'FOTO_ILEGIBLE' | 'RECLAMADO_CHOFER' | 'VOLVIO_LOGISTICA' | 'OTRO';
+export type CloseState = 'ANULADO' | 'LISTO' | 'PENDIENTE' | 'SIN_FOTO' | 'SIN_FIRMA' | 'SIN_RECIBIR';
+
+type ControlActor = MaserImport['importedBy'];
+
+export interface CloseRow extends Pick<MaserRow, 'company' | 'date' | 'zone' | 'client' | 'invoice' | 'remitoRaw'> {
+  key: string;
+  annulled: boolean;
+  documentId: string | null;
+  photo: boolean;
+  signature: boolean;
+  clarification: boolean;
+  dni: boolean;
+  received: { at: string; by: ControlActor } | null;
+  pending: { reason: PendingReason; note: string | null; at: string } | null;
+  state: CloseState;
+}
+
+export interface MonthClosedInfo {
+  closedAt: string;
+  closedBy: ControlActor;
+}
+
+export interface MonthClose {
+  month: string;
+  closed: MonthClosedInfo | null;
+  counters: {
+    maser: number;
+    annulled: number;
+    withPhoto: number;
+    received: number;
+    pending: number;
+    withoutSignature: number;
+    withoutClarificationOrDni: number;
+    ready: number;
+    progress: number;
+  };
+  blocking: number;
+  rows: CloseRow[];
+}
