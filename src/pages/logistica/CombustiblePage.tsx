@@ -13,7 +13,7 @@ import { useAppSelector } from '@/store';
 import { GlobalRole, ModuleKey } from '@/types/auth.types';
 import { FilePreviewModal, type PersistRotationApi } from '@/pages/ocr/components/FilePreviewModal';
 import { uploadToS3 } from '@/api/ocr';
-import type { FuelLoadPhoto, FuelLoadView, PaginatedFuelLoads, VehicleView } from '@/types/logistica.types';
+import type { ComplianceTransportView, FuelLoadPhoto, FuelLoadView, PaginatedFuelLoads, VehicleView } from '@/types/logistica.types';
 
 const PAGE_SIZE = 20;
 
@@ -22,13 +22,11 @@ const fieldClass =
 
 export type FuelLoadsFilters = Omit<ListFuelLoadsParams, 'limit'>;
 
-/** Request params for the current filters; a truck only makes sense within a transport. */
+/** Request params for the current filters. */
 export function fuelLoadsQuery(filters: FuelLoadsFilters): ListFuelLoadsParams {
   const query: ListFuelLoadsParams = { page: filters.page ?? 1, limit: PAGE_SIZE };
-  if (filters.transportId) {
-    query.transportId = filters.transportId;
-    if (filters.vehicleId) query.vehicleId = filters.vehicleId;
-  }
+  if (filters.transportId) query.transportId = filters.transportId;
+  if (filters.vehicleId) query.vehicleId = filters.vehicleId;
   if (filters.dateFrom) query.dateFrom = filters.dateFrom;
   if (filters.dateTo) query.dateTo = filters.dateTo;
   return query;
@@ -187,17 +185,69 @@ export function buildFuelLoadsSheet(items: FuelLoadView[], origin: string): XLSX
   return sheet;
 }
 
-const EXPORT_PAGE_SIZE = 100;
+// The fuel-load endpoint accepts a single transport and at most 100 loads per request.
+const MAX_LOADS_PER_REQUEST = 100;
+
+function ownFleetOnly(transports: ComplianceTransportView[]): ComplianceTransportView[] {
+  return transports.filter((transport) => transport.ownFleet === true);
+}
+
+export async function listOwnFleetTransports(): Promise<ComplianceTransportView[]> {
+  return ownFleetOnly(await logisticaApi.listComplianceTransports());
+}
+
+export async function listFuelFilterVehicles(transports: ComplianceTransportView[]): Promise<VehicleView[]> {
+  const vehicles = await Promise.all(ownFleetOnly(transports).map(({ id }) => logisticaApi.listVehicles(id)));
+  return vehicles.flat().sort((a, b) => a.plate.localeCompare(b.plate));
+}
+
+function scopedFuelQueries(transports: ComplianceTransportView[], filters: FuelLoadsFilters): ListFuelLoadsParams[] {
+  const query = fuelLoadsQuery(filters);
+  return ownFleetOnly(transports)
+    .filter(({ id }) => !query.transportId || id === query.transportId)
+    .map(({ id }) => ({ ...query, transportId: id }));
+}
+
+async function readFuelLoads(query: ListFuelLoadsParams, count = Infinity) {
+  const items: FuelLoadView[] = [];
+  const limit = Math.min(count, MAX_LOADS_PER_REQUEST);
+  let total = 0;
+  for (let page = 1; ; page++) {
+    const res = await logisticaApi.listFuelLoads({ ...query, page, limit });
+    items.push(...res.items);
+    total = res.total;
+    if (res.items.length === 0 || items.length >= Math.min(total, count)) break;
+  }
+  return { items, total };
+}
+
+function newestLoadsFirst(a: FuelLoadView, b: FuelLoadView): number {
+  return Date.parse(b.loadedAt) - Date.parse(a.loadedAt);
+}
+
+export async function listOwnFleetFuelLoads(
+  transports: ComplianceTransportView[],
+  filters: FuelLoadsFilters,
+): Promise<PaginatedFuelLoads> {
+  const queries = scopedFuelQueries(transports, filters);
+  if (queries.length === 1) return logisticaApi.listFuelLoads(queries[0]);
+
+  const page = filters.page ?? 1;
+  const end = page * PAGE_SIZE;
+  // A global page can only contain rows in the first `end` loads of each transport.
+  const results = await Promise.all(queries.map((query) => readFuelLoads(query, end)));
+  return {
+    items: results.flatMap((result) => result.items).sort(newestLoadsFirst).slice(end - PAGE_SIZE, end),
+    total: results.reduce((sum, result) => sum + result.total, 0),
+    page,
+    limit: PAGE_SIZE,
+  };
+}
 
 /** Downloads every load matching the filters, not just the page on screen. */
-async function exportFuelLoadsExcel(filters: FuelLoadsFilters): Promise<number> {
-  const base = { ...fuelLoadsQuery(filters), limit: EXPORT_PAGE_SIZE };
-  const items: FuelLoadView[] = [];
-  for (let page = 1; ; page++) {
-    const res = await logisticaApi.listFuelLoads({ ...base, page });
-    items.push(...res.items);
-    if (res.items.length === 0 || items.length >= res.total) break;
-  }
+async function exportFuelLoadsExcel(transports: ComplianceTransportView[], filters: FuelLoadsFilters): Promise<number> {
+  const results = await Promise.all(scopedFuelQueries(transports, filters).map((query) => readFuelLoads(query)));
+  const items = results.flatMap((result) => result.items).sort(newestLoadsFirst);
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, buildFuelLoadsSheet(items, window.location.origin), 'Combustible');
   const suffix = [filters.dateFrom, filters.dateTo].filter(Boolean).join('_a_') || new Date().toISOString().slice(0, 10);
@@ -477,50 +527,36 @@ export function fuelPlates(vehicles: VehicleView[]): VehicleView[] {
 }
 
 /** Logística EDITOR: list, add, fix and remove the plates drivers pick from. */
-function PlatesDialog({
+export function PlatesDialog({
   open,
   onClose,
   transports,
+  vehicles,
   initialTransportId,
+  onVehiclesChanged,
 }: {
   open: boolean;
   onClose: () => void;
-  transports: Array<{ id: string; name: string }>;
+  transports: ComplianceTransportView[];
+  vehicles: VehicleView[] | null;
   initialTransportId?: string;
+  onVehiclesChanged?: () => Promise<void>;
 }) {
-  const [transportId, setTransportId] = useState('');
-  const [plates, setPlates] = useState<VehicleView[]>([]);
+  const ownTransports = ownFleetOnly(transports);
+  const [selectedTransportId, setSelectedTransportId] = useState(initialTransportId);
+  const transportId = ownTransports.find((t) => t.id === selectedTransportId)?.id ?? ownTransports[0]?.id;
+  const plates = fuelPlates(vehicles?.filter((v) => v.transportId === transportId) ?? []);
   const [newPlate, setNewPlate] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingPlate, setEditingPlate] = useState('');
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    if (open) setTransportId(initialTransportId ?? transports[0]?.id ?? '');
-  }, [open, initialTransportId, transports]);
-
-  const reload = async (id: string) => {
-    if (!id) {
-      setPlates([]);
-      return;
-    }
-    try {
-      setPlates(fuelPlates(await logisticaApi.listVehicles(id)));
-    } catch (err) {
-      toast.error((err as Error).message || 'No se pudieron cargar las patentes');
-    }
-  };
-
-  useEffect(() => {
-    if (open) void reload(transportId);
-  }, [open, transportId]);
 
   const run = async (action: () => Promise<unknown>, done: string) => {
     setBusy(true);
     try {
       await action();
       toast.success(done);
-      await reload(transportId);
+      await onVehiclesChanged?.();
       return true;
     } catch (err) {
       toast.error((err as Error).message || 'No se pudo guardar');
@@ -531,7 +567,7 @@ function PlatesDialog({
   };
 
   const add = async () => {
-    if (!newPlate.trim()) return;
+    if (!transportId || !newPlate.trim() || busy) return;
     const ok = await run(
       () => logisticaApi.createVehicle({ transportId, plate: newPlate, kind: 'camion' }),
       'Patente agregada',
@@ -556,13 +592,22 @@ function PlatesDialog({
   return (
     <Dialog open={open} onClose={onClose} title="Patentes" description="Los camiones que el chofer elige en la app al cargar combustible.">
       <div className="space-y-4">
-        {transports.length > 1 && (
-          <select className={`${fieldClass} w-full`} value={transportId} onChange={(e) => setTransportId(e.target.value)}>
-            {transports.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+        {ownTransports.length > 1 && (
+          <select
+            aria-label="Transporte de flota propia"
+            className={`${fieldClass} w-full`}
+            disabled={busy}
+            value={transportId}
+            onChange={(e) => { setSelectedTransportId(e.target.value); setEditingId(null); }}
+          >
+            {ownTransports.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
         )}
-        <ul className="divide-y divide-border rounded-md border border-border">
-          {plates.length === 0 && <li className="px-3 py-3 text-sm text-muted-foreground">No hay patentes cargadas</li>}
+        {!transportId && (
+          <p className="text-sm text-muted-foreground">No hay transportes de flota propia. Marcá un transporte como «Flota propia» en Transportes.</p>
+        )}
+        {transportId && <ul className="divide-y divide-border rounded-md border border-border">
+          {plates.length === 0 && <li className="px-3 py-3 text-sm text-muted-foreground">{vehicles ? 'No hay patentes cargadas' : 'Cargando patentes…'}</li>}
           {plates.map((vehicle) => (
             <li key={vehicle.id} className="flex items-center justify-between gap-2 px-3 py-2">
               {editingId === vehicle.id ? (
@@ -601,9 +646,10 @@ function PlatesDialog({
               </div>
             </li>
           ))}
-        </ul>
+        </ul>}
         <div className="flex gap-2">
           <Input
+            disabled={!transportId || busy}
             placeholder="Nueva patente"
             value={newPlate}
             onChange={(e) => setNewPlate(e.target.value)}
@@ -618,13 +664,69 @@ function PlatesDialog({
   );
 }
 
+export function FuelLoadFilterFields({ filters, vehicles, patch, clear }: {
+  filters: FuelLoadsFilters;
+  vehicles: VehicleView[];
+  patch: (next: Partial<FuelLoadsFilters>) => void;
+  clear: () => void;
+}) {
+  const hasFilters = Boolean(filters.vehicleId || filters.dateFrom || filters.dateTo);
+  return (
+    <div className="flex flex-wrap items-end gap-3">
+      <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+        Patente
+        <select
+          className={fieldClass}
+          value={filters.vehicleId ?? ''}
+          onChange={(e) => {
+            const vehicle = vehicles.find((v) => v.id === e.target.value);
+            patch({ vehicleId: vehicle?.id, transportId: vehicle?.transportId });
+          }}
+        >
+          <option value="">Todas</option>
+          {vehicles.filter((v) => v.kind !== 'batea').map((v) => (
+            <option key={v.id} value={v.id}>{v.label ? `${v.plate} · ${v.label}` : v.plate}</option>
+          ))}
+        </select>
+      </label>
+      <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+        Desde
+        <input
+          type="date"
+          className={fieldClass}
+          value={filters.dateFrom ?? ''}
+          onChange={(e) => patch({ dateFrom: e.target.value || undefined })}
+        />
+      </label>
+      <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+        Hasta
+        <input
+          type="date"
+          className={fieldClass}
+          value={filters.dateTo ?? ''}
+          onChange={(e) => patch({ dateTo: e.target.value || undefined })}
+        />
+      </label>
+      {hasFilters && (
+        <button
+          type="button"
+          onClick={clear}
+          className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted transition-colors"
+        >
+          <RotateCcw className="h-3.5 w-3.5" /> Limpiar
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function CombustiblePage() {
   const [filters, setFilters] = useState<FuelLoadsFilters>({ page: 1 });
   const [data, setData] = useState<PaginatedFuelLoads | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [transports, setTransports] = useState<Array<{ id: string; name: string }>>([]);
-  const [vehicles, setVehicles] = useState<VehicleView[]>([]);
+  const [transports, setTransports] = useState<ComplianceTransportView[] | null>(null);
+  const [vehicles, setVehicles] = useState<VehicleView[] | null>(null);
   const [preview, setPreview] = useState<FuelPhotoPreview | null>(null);
   const canDelete = canDeleteFuelLoads(useAppSelector((s) => s.auth.user));
   const { canEdit } = useCanPerform(ModuleKey.LOGISTICA);
@@ -633,35 +735,50 @@ export function CombustiblePage() {
   const [platesOpen, setPlatesOpen] = useState(false);
 
   useEffect(() => {
-    logisticaApi.listComplianceTransports().then(setTransports).catch(() => {});
+    let cancelled = false;
+    listOwnFleetTransports()
+      .then((ownTransports) => { if (!cancelled) setTransports(ownTransports); })
+      .catch((err) => {
+        if (!cancelled) {
+          setError((err as Error).message || 'No se pudieron cargar los transportes de flota propia');
+          setLoading(false);
+        }
+      });
+    return () => { cancelled = true; };
   }, []);
 
-  useEffect(() => {
-    if (!filters.transportId) {
-      setVehicles([]);
-      return;
+  const reloadVehicles = async (ownTransports: ComplianceTransportView[], isCancelled = () => false) => {
+    try {
+      const list = await listFuelFilterVehicles(ownTransports);
+      if (!isCancelled()) setVehicles(list);
+    } catch (err) {
+      if (!isCancelled()) {
+        setVehicles([]);
+        toast.error((err as Error).message || 'No se pudieron cargar las patentes');
+      }
     }
-    let cancelled = false;
-    logisticaApi
-      .listVehicles(filters.transportId)
-      .then((list) => { if (!cancelled) setVehicles(list); })
-      .catch(() => { if (!cancelled) setVehicles([]); });
-    return () => { cancelled = true; };
-  }, [filters.transportId]);
+  };
 
   useEffect(() => {
+    if (!transports) return;
+    let cancelled = false;
+    void reloadVehicles(transports, () => cancelled);
+    return () => { cancelled = true; };
+  }, [transports]);
+
+  useEffect(() => {
+    if (!transports) return;
     let cancelled = false;
     setLoading(true);
     setError(null);
-    logisticaApi
-      .listFuelLoads(fuelLoadsQuery(filters))
+    listOwnFleetFuelLoads(transports, filters)
       .then((res) => { if (!cancelled) setData(res); })
       .catch((err) => {
         if (!cancelled) setError((err as Error).message || 'No se pudieron cargar las cargas de combustible');
       })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [filters]);
+  }, [transports, filters]);
 
   // Any filter change goes back to the first page.
   const patch = (next: Partial<FuelLoadsFilters>) => setFilters((f) => ({ ...f, ...next, page: 1 }));
@@ -685,9 +802,10 @@ export function CombustiblePage() {
   };
 
   const handleExport = async () => {
+    if (!transports) return;
     setExporting(true);
     try {
-      const count = await exportFuelLoadsExcel(filters);
+      const count = await exportFuelLoadsExcel(transports, filters);
       toast.success(`${count} cargas exportadas`);
     } catch (err) {
       toast.error((err as Error).message || 'No se pudo exportar el Excel');
@@ -698,7 +816,6 @@ export function CombustiblePage() {
 
   const page = filters.page ?? 1;
   const pages = data ? Math.max(1, Math.ceil(data.total / (data.limit || PAGE_SIZE))) : 1;
-  const hasFilters = Boolean(filters.transportId || filters.dateFrom || filters.dateTo);
 
   return (
     <div className="p-6 space-y-4">
@@ -707,7 +824,7 @@ export function CombustiblePage() {
         <div className="flex items-center gap-3">
           <span className="text-sm text-muted-foreground">{data?.total ?? 0} en total</span>
           {canEdit && (
-            <Button variant="outline" size="sm" onClick={() => setPlatesOpen(true)}>
+            <Button variant="outline" size="sm" disabled={!transports} onClick={() => setPlatesOpen(true)}>
               <Truck className="h-3.5 w-3.5 mr-1" /> Patentes
             </Button>
           )}
@@ -717,65 +834,7 @@ export function CombustiblePage() {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-          Transporte
-          <select
-            className={fieldClass}
-            value={filters.transportId ?? ''}
-            onChange={(e) => patch({ transportId: e.target.value || undefined, vehicleId: undefined })}
-          >
-            <option value="">Todos</option>
-            {transports.map((t) => (
-              <option key={t.id} value={t.id}>{t.name}</option>
-            ))}
-          </select>
-        </label>
-        {filters.transportId && (
-          <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-            Camión
-            <select
-              className={fieldClass}
-              value={filters.vehicleId ?? ''}
-              onChange={(e) => patch({ vehicleId: e.target.value || undefined })}
-            >
-              <option value="">Todos</option>
-              {vehicles.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.label ? `${v.plate} · ${v.label}` : v.plate}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-          Desde
-          <input
-            type="date"
-            className={fieldClass}
-            value={filters.dateFrom ?? ''}
-            onChange={(e) => patch({ dateFrom: e.target.value || undefined })}
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-          Hasta
-          <input
-            type="date"
-            className={fieldClass}
-            value={filters.dateTo ?? ''}
-            onChange={(e) => patch({ dateTo: e.target.value || undefined })}
-          />
-        </label>
-        {hasFilters && (
-          <button
-            type="button"
-            onClick={() => setFilters({ page: 1 })}
-            className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted transition-colors"
-          >
-            <RotateCcw className="h-3.5 w-3.5" /> Limpiar
-          </button>
-        )}
-      </div>
+      <FuelLoadFilterFields filters={filters} vehicles={vehicles ?? []} patch={patch} clear={() => setFilters({ page: 1 })} />
 
       {error && <div className="text-destructive text-sm">{error}</div>}
 
@@ -812,12 +871,16 @@ export function CombustiblePage() {
         </div>
       )}
 
-      <PlatesDialog
-        open={platesOpen}
-        onClose={() => setPlatesOpen(false)}
-        transports={transports}
-        initialTransportId={filters.transportId}
-      />
+      {platesOpen && transports && (
+        <PlatesDialog
+          open
+          onClose={() => setPlatesOpen(false)}
+          transports={transports}
+          vehicles={vehicles}
+          initialTransportId={filters.transportId}
+          onVehiclesChanged={() => reloadVehicles(transports)}
+        />
+      )}
 
       <EditFuelLoadDialog
         load={editing}

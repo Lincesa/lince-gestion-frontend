@@ -4,9 +4,11 @@ import { UserProfile } from '@/types';
 import type { FuelLoadView, TransportView } from '@/types/logistica.types';
 import { resolveFieldJailRedirect } from '@/router/fieldJail';
 import * as XLSX from 'xlsx';
-import { FuelLoadsTable, applyRotatedFuelPhoto, buildFuelLoadsSheet, canDeleteFuelLoads, excelSerial, fuelLoadsQuery, fuelLoadPhotoPath, fuelPlates, isFuelLoadPhoto, parseKm } from './CombustiblePage';
+import { FuelLoadFilterFields, FuelLoadsTable, PlatesDialog, listOwnFleetFuelLoads, listOwnFleetTransports, listFuelFilterVehicles, applyRotatedFuelPhoto, buildFuelLoadsSheet, canDeleteFuelLoads, excelSerial, fuelLoadsQuery, fuelLoadPhotoPath, fuelPlates, isFuelLoadPhoto, parseKm } from './CombustiblePage';
 import { GlobalRole } from '@/types/auth.types';
 import { toggleTransportFuelLoads } from './TransportesPage';
+import { logisticaApi } from '@/api/logistica';
+import type { VehicleView } from '@/types/logistica.types';
 
 function load(overrides: Partial<FuelLoadView> = {}): FuelLoadView {
   return {
@@ -93,8 +95,119 @@ describe('fuelLoadsQuery', () => {
     });
   });
 
-  it('drops the truck filter when no transport is selected', () => {
-    expect(fuelLoadsQuery({ page: 1, vehicleId: 'v-1' })).toEqual({ page: 1, limit: 20 });
+  it('sends a truck filter without requiring a transport selection', () => {
+    expect(fuelLoadsQuery({ page: 1, vehicleId: 'v-1' })).toEqual({ page: 1, limit: 20, vehicleId: 'v-1' });
+  });
+});
+
+const lince = { id: 't-1', name: 'TTe. LINCE', ownFleet: true };
+const martinez = { id: 't-2', name: 'MARTINEZ', ownFleet: false };
+const lince2 = { id: 't-3', name: 'TTe. LINCE 2', ownFleet: true };
+const truck = (id: string, transportId: string, plate: string): VehicleView =>
+  ({ id, transportId, plate, label: null, kind: 'camion', active: true });
+
+describe('own-fleet plates', () => {
+  const ownTruck = truck('v-1', lince.id, 'AB080SH');
+  const otherTruck = truck('v-2', martinez.id, 'ZZ999ZZ');
+  const secondTruck = truck('v-3', lince2.id, 'OUJ944');
+
+  it('shows the only own transport’s plates directly, without a selector', () => {
+    const html = renderToStaticMarkup(<PlatesDialog
+      open onClose={() => {}} transports={[lince, martinez]} vehicles={[ownTruck, otherTruck]}
+    />);
+    expect(html).not.toContain('<select');
+    expect(html).not.toContain('MARTINEZ');
+    expect(html).not.toContain('ZZ999ZZ');
+    expect(html).toContain('AB080SH');
+  });
+
+  it('offers only own transports when there is more than one', () => {
+    const html = renderToStaticMarkup(<PlatesDialog
+      open onClose={() => {}} transports={[lince, martinez, lince2]} vehicles={[ownTruck, otherTruck, secondTruck]}
+    />);
+    expect(html).toContain('<select');
+    expect(html).toContain('value="t-1"');
+    expect(html).toContain('value="t-3"');
+    expect(html).not.toContain('MARTINEZ');
+    expect(html).toContain('AB080SH');
+    expect(html).not.toContain('OUJ944');
+  });
+
+  it('explains how to mark an own transport when none exists and disables adding', () => {
+    const html = renderToStaticMarkup(<PlatesDialog
+      open onClose={() => {}} transports={[martinez]} vehicles={[otherTruck]}
+    />);
+    expect(html).toContain('Marcá un transporte como');
+    expect(html).toContain('Flota propia');
+    expect(html).toContain('Transportes');
+    expect(html).not.toContain('<select');
+    expect(html).not.toContain('ZZ999ZZ');
+    expect(html).toMatch(/<button[^>]+disabled=""[^>]*>(?:(?!<\/button>).)*Agregar/);
+  });
+
+  it('loads trucks for each own transport and shows just a plate filter plus the date filters', async () => {
+    const listTransports = vi.spyOn(logisticaApi, 'listComplianceTransports').mockResolvedValue([lince, martinez, lince2]);
+    const listVehicles = vi.spyOn(logisticaApi, 'listVehicles').mockImplementation(async (id) => (
+      id === lince.id ? [ownTruck] : id === lince2.id ? [secondTruck] : [otherTruck]
+    ));
+    try {
+      const transports = await listOwnFleetTransports();
+      const vehicles = await listFuelFilterVehicles(transports);
+      const html = renderToStaticMarkup(<FuelLoadFilterFields
+        filters={{}} vehicles={vehicles} patch={() => {}} clear={() => {}}
+      />);
+      expect(listTransports).toHaveBeenCalledOnce();
+      expect(listVehicles.mock.calls).toEqual([[lince.id], [lince2.id]]);
+      expect(html.match(/<select/g)).toHaveLength(1);
+      expect(html).toContain('Patente');
+      expect(html).not.toContain('Transporte');
+      expect(html).toContain('value="v-1">AB080SH');
+      expect(html).toContain('value="v-3">OUJ944');
+      expect(html).not.toContain('ZZ999ZZ');
+      expect(html).toContain('Desde');
+      expect(html).toContain('Hasta');
+    } finally {
+      listTransports.mockRestore();
+      listVehicles.mockRestore();
+    }
+  });
+});
+
+describe('own-fleet fuel loads', () => {
+  it('scopes the plate and date request to its own transport', async () => {
+    const list = vi.spyOn(logisticaApi, 'listFuelLoads').mockResolvedValue({ items: [load()], total: 1, page: 1, limit: 20 });
+    try {
+      await expect(listOwnFleetFuelLoads([lince], { vehicleId: 'v-1', dateFrom: '2026-11-01' })).resolves.toMatchObject({ total: 1 });
+      expect(list.mock.calls).toEqual([[{ transportId: 't-1', vehicleId: 'v-1', dateFrom: '2026-11-01', page: 1, limit: 20 }]]);
+    } finally {
+      list.mockRestore();
+    }
+  });
+
+  it('combines only own-transport loads in date order with an accurate page total', async () => {
+    const newest = load({ id: 'newest', transportId: lince2.id, loadedAt: '2026-11-03T12:00:00Z' });
+    const oldest = load({ id: 'oldest', transportId: lince.id });
+    const list = vi.spyOn(logisticaApi, 'listFuelLoads').mockImplementation(async ({ transportId } = {}) => ({
+      items: [transportId === lince.id ? oldest : newest], total: 1, page: 1, limit: 20,
+    }));
+    try {
+      await expect(listOwnFleetFuelLoads([lince, martinez, lince2], {})).resolves.toEqual({
+        items: [newest, oldest], total: 2, page: 1, limit: 20,
+      });
+      expect(list.mock.calls.map(([params]) => params?.transportId)).toEqual([lince.id, lince2.id]);
+    } finally {
+      list.mockRestore();
+    }
+  });
+
+  it('does not request unfiltered loads when no transport is marked as own fleet', async () => {
+    const list = vi.spyOn(logisticaApi, 'listFuelLoads');
+    try {
+      await expect(listOwnFleetFuelLoads([martinez], {})).resolves.toEqual({ items: [], total: 0, page: 1, limit: 20 });
+      expect(list).not.toHaveBeenCalled();
+    } finally {
+      list.mockRestore();
+    }
   });
 });
 

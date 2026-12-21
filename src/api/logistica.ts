@@ -25,6 +25,7 @@ import type {
   ComplianceFileView,
   ComplianceOverview,
   ComplianceSummary,
+  ComplianceTransportView,
   ComplianceUploadUrlResponse,
 } from '@/types/logistica.types';
 import type { AnnulledFilter, OcrAttachment, RemitoComment } from '@/types/ocr.types';
@@ -256,7 +257,7 @@ export const logisticaApi = {
   createTransport: (payload: { name: string; slug?: string; allowedPrefijos?: string[] }) =>
     api.post<TransportView>('/logistica/transports', payload),
 
-  updateTransport: (id: string, payload: { name?: string; allowedPrefijos?: string[]; active?: boolean }) =>
+  updateTransport: (id: string, payload: { name?: string; allowedPrefijos?: string[]; active?: boolean; ownFleet?: boolean }) =>
     api.patch<TransportView>(`/logistica/transports/${id}`, payload),
 
   /** Logística ADMIN: enable or disable fuel loads for a transport's drivers. */
@@ -389,7 +390,7 @@ export const logisticaApi = {
     }),
 
   listComplianceTransports: () =>
-    api.get<Array<{ id: string; name: string }>>('/logistica/compliance/transports'),
+    api.get<ComplianceTransportView[]>('/logistica/compliance/transports'),
 
   listVehicles: (transportId?: string) => {
     const qs = transportId ? `?transportId=${encodeURIComponent(transportId)}` : '';

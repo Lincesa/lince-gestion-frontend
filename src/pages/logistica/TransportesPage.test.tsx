@@ -1,8 +1,36 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { TransportMemberView } from '@/types/logistica.types';
-import { resetMemberPassword } from './TransportesPage';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { api } from '@/api/client';
+import type { TransportMemberView, TransportView } from '@/types/logistica.types';
+import { TransportOwnFleetSwitch, resetMemberPassword, updateTransportOwnFleet } from './TransportesPage';
 
 const member = { id: 'm-1', userId: 'u-1', email: 'chofer@lincesa.com.ar', name: 'Chofer', role: 'CHOFER', active: true } as TransportMemberView;
+
+const transport: TransportView = {
+  id: 't-1', name: 'TTe. LINCE', slug: 'tte-lince', ownFleet: false, fuelLoadsEnabled: false,
+  allowedPrefijos: [], active: true, members: [],
+};
+
+describe('Flota propia', () => {
+  it('shows the setting and its hint for the transport', () => {
+    const html = renderToStaticMarkup(
+      <TransportOwnFleetSwitch transport={transport} saving={false} onChange={() => {}} />,
+    );
+    expect(html).toContain('aria-label="Flota propia de TTe. LINCE"');
+    expect(html).toContain('aria-checked="false"');
+    expect(html).toContain('Sus camiones aparecen en Combustible');
+  });
+
+  it.each([true, false])('PATCHes ownFleet: %s without changing other transport settings', async (ownFleet) => {
+    const patch = vi.spyOn(api, 'patch').mockResolvedValue({ ...transport, ownFleet });
+    try {
+      await updateTransportOwnFleet(transport.id, ownFleet);
+      expect(patch.mock.calls).toEqual([['/logistica/transports/t-1', { ownFleet }]]);
+    } finally {
+      patch.mockRestore();
+    }
+  });
+});
 
 describe('resetMemberPassword', () => {
   it('resets the member account (not the membership) and returns the temporary password', async () => {

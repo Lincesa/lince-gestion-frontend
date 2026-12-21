@@ -55,6 +55,28 @@ export async function resetMemberPassword(
   return result.temporaryPassword;
 }
 
+export function updateTransportOwnFleet(id: string, ownFleet: boolean) {
+  return logisticaApi.updateTransport(id, { ownFleet });
+}
+
+export function TransportOwnFleetSwitch({ transport, saving, onChange }: {
+  transport: TransportView;
+  saving: boolean;
+  onChange: (ownFleet: boolean) => void;
+}) {
+  return (
+    <div className="space-y-1">
+      <Switch
+        checked={transport.ownFleet}
+        disabled={saving}
+        label={`Flota propia de ${transport.name}`}
+        onCheckedChange={onChange}
+      />
+      <p className="text-xs text-muted-foreground">Sus camiones aparecen en Combustible</p>
+    </div>
+  );
+}
+
 export function TransportesPage() {
   const [items, setItems] = useState<TransportView[]>([]);
   const [loading, setLoading] = useState(true);
@@ -140,6 +162,19 @@ export function TransportesPage() {
       await load();
     } catch (err) {
       toast.error((err as Error).message || 'No se pudo actualizar la carga de combustible');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const toggleOwnFleet = async (transport: TransportView, ownFleet: boolean) => {
+    setSaving(true);
+    try {
+      await updateTransportOwnFleet(transport.id, ownFleet);
+      toast.success(ownFleet ? 'Transporte marcado como flota propia' : 'Transporte quitado de la flota propia');
+      await load();
+    } catch (err) {
+      toast.error((err as Error).message || 'No se pudo actualizar la flota propia');
     } finally {
       setSaving(false);
     }
@@ -266,6 +301,7 @@ export function TransportesPage() {
                 <TableHead>Prefijos</TableHead>
                 <TableHead>Estado</TableHead>
                 <TableHead>Carga de combustible</TableHead>
+                <TableHead>Flota propia</TableHead>
                 <TableHead>Integrantes</TableHead>
                 <TableHead className="text-right">Acciones</TableHead>
               </TableRow>
@@ -297,6 +333,13 @@ export function TransportesPage() {
                           </span>
                         </div>
                       </TableCell>
+                      <TableCell>
+                        <TransportOwnFleetSwitch
+                          transport={transport}
+                          saving={saving}
+                          onChange={(ownFleet) => void toggleOwnFleet(transport, ownFleet)}
+                        />
+                      </TableCell>
                       <TableCell>{transport.members.length}</TableCell>
                       <TableCell className="text-right whitespace-nowrap">
                         <Button variant="outline" size="sm" onClick={() => openTransport(transport)}>
@@ -309,7 +352,7 @@ export function TransportesPage() {
                     </TableRow>
                     {expanded && (
                       <TableRow>
-                        <TableCell colSpan={7} className="p-0 bg-muted/20">
+                        <TableCell colSpan={8} className="p-0 bg-muted/20">
                           <div className="overflow-x-auto">
                             <Table>
                               <TableHeader>
