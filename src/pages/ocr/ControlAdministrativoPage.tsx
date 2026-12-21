@@ -5,7 +5,9 @@ import { useAppSelector } from '@/store';
 import type { Conciliation, MaserCompany, MaserImport } from '@/types/controlAdministrativo.types';
 import { canManageOcrAnnul } from '@/utils/remitoAnnul';
 import { ConciliationResults, type ConciliationCategory } from './components/ConciliationResults';
-import { companyLabels, ControlTabs, formatMonth, MaserImportCard, MonthClosePlaceholder } from './components/ControlAdministrativoCards';
+import { companyLabels, ControlTabs, formatMonth, MaserImportCard } from './components/ControlAdministrativoCards';
+import { MonthClosePanel } from './components/MonthClosePanel';
+import { downloadControlWorkbook } from './controlAdministrativoDownload';
 
 const tabs = [
   { key: 'conciliation', label: 'Conciliación' },
@@ -48,7 +50,7 @@ function ConciliationPanel({ month, company, category, search, onCategoryChange,
 }
 
 export function ControlAdministrativoPage() {
-  const canUpload = canManageOcrAnnul(useAppSelector((s) => s.auth.user));
+  const canManage = canManageOcrAnnul(useAppSelector((s) => s.auth.user));
   const [tab, setTab] = useState<PageTab>('conciliation');
   const [category, setCategory] = useState<ConciliationCategory>('maser');
   const [search, setSearch] = useState('');
@@ -107,22 +109,40 @@ export function ControlAdministrativoPage() {
     setExporting(true);
     setExportError('');
     try {
-      const { blob, filename } = await exportConciliation(month, company || undefined);
-      const url = URL.createObjectURL(blob);
-      try {
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = filename;
-        link.click();
-      } finally {
-        URL.revokeObjectURL(url);
-      }
+      downloadControlWorkbook(await exportConciliation(month, company || undefined));
     } catch (cause) {
       setExportError(requestError(cause, 'No se pudo descargar el Excel.'));
     } finally {
       setExporting(false);
     }
   }
+
+  const importsStatus = <>
+    {loadingImports && <p role="status" className="text-sm text-muted-foreground">Cargando importaciones…</p>}
+    {importsError && <p role="alert" className={alertClass}>{importsError}</p>}
+  </>;
+  const monthFilters = (
+    <div className="flex flex-wrap items-end gap-3">
+      <label className="grid gap-1 text-sm font-medium">
+        Mes
+        <select value={month ?? ''} disabled={!month} onChange={(event) => setSelectedMonth(event.target.value)} className={fieldClass}>
+          {!month && <option value="">Sin meses importados</option>}
+          {months.map((value) => <option key={value} value={value}>{formatMonth(value)}</option>)}
+        </select>
+      </label>
+      <label className="grid gap-1 text-sm font-medium">
+        Empresa
+        <select value={company} onChange={(event) => setCompany(event.target.value as MaserCompany | '')} className={fieldClass}>
+          <option value="">Todas las empresas</option>
+          {companies.map((key) => <option key={key} value={key}>{companyLabels[key]}</option>)}
+        </select>
+      </label>
+      {tab === 'conciliation' && <button type="button" disabled={!month || exporting} onClick={handleExport}
+        className="inline-flex items-center gap-2 rounded-md border border-input px-3 py-2 text-sm font-medium hover:bg-accent disabled:opacity-50">
+        <Download className="h-4 w-4" aria-hidden="true" />{exporting ? 'Exportando…' : 'Exportar Excel'}
+      </button>}
+    </div>
+  );
 
   return (
     <main className="space-y-4 p-4 sm:p-6">
@@ -132,37 +152,24 @@ export function ControlAdministrativoPage() {
       </header>
       <ControlTabs id="administrative-control" label="Control administrativo" tabs={tabs} selected={tab} onChange={setTab} />
       <div role="tabpanel" id="administrative-control-panel" aria-labelledby={`administrative-control-${tab}`} tabIndex={0}>
-        {tab === 'month-close' ? <MonthClosePlaceholder /> : (
+        {tab === 'month-close' ? (
+          <div className="space-y-4">
+            {importsStatus}
+            {monthFilters}
+            {month ? <MonthClosePanel key={`${month}:${company}:${revision}`} month={month} company={company || undefined} canManage={canManage} />
+              : !loadingImports && !importsError && <p className="text-sm text-muted-foreground">No hay meses importados para cerrar.</p>}
+          </div>
+        ) : (
           <div className="space-y-4">
             <div className="grid gap-3 md:grid-cols-2">
               {companies.map((key) => <MaserImportCard key={key} company={key} latest={imports.find((entry) => entry.company === key)}
-                onUpload={canUpload ? handleUpload : undefined} disabled={uploading !== undefined}
+                onUpload={canManage ? handleUpload : undefined} disabled={uploading !== undefined}
                 uploading={uploading === key} />)}
             </div>
             {uploadNotice && <p role="status" className="text-sm">{uploadNotice}</p>}
             {uploadError && <p role="alert" className={alertClass}>{uploadError}</p>}
-            {loadingImports && <p role="status" className="text-sm text-muted-foreground">Cargando importaciones…</p>}
-            {importsError && <p role="alert" className={alertClass}>{importsError}</p>}
-            <div className="flex flex-wrap items-end gap-3">
-              <label className="grid gap-1 text-sm font-medium">
-                Mes
-                <select value={month ?? ''} disabled={!month} onChange={(event) => setSelectedMonth(event.target.value)} className={fieldClass}>
-                  {!month && <option value="">Sin meses importados</option>}
-                  {months.map((value) => <option key={value} value={value}>{formatMonth(value)}</option>)}
-                </select>
-              </label>
-              <label className="grid gap-1 text-sm font-medium">
-                Empresa
-                <select value={company} onChange={(event) => setCompany(event.target.value as MaserCompany | '')} className={fieldClass}>
-                  <option value="">Todas las empresas</option>
-                  {companies.map((key) => <option key={key} value={key}>{companyLabels[key]}</option>)}
-                </select>
-              </label>
-              <button type="button" disabled={!month || exporting} onClick={handleExport}
-                className="inline-flex items-center gap-2 rounded-md border border-input px-3 py-2 text-sm font-medium hover:bg-accent disabled:opacity-50">
-                <Download className="h-4 w-4" aria-hidden="true" />{exporting ? 'Exportando…' : 'Exportar Excel'}
-              </button>
-            </div>
+            {importsStatus}
+            {monthFilters}
             {exportError && <p role="alert" className={alertClass}>{exportError}</p>}
             {month ? <ConciliationPanel key={`${month}:${company}:${revision}`} month={month} company={company || undefined}
               category={category} search={search} onCategoryChange={setCategory} onSearchChange={setSearch} />
