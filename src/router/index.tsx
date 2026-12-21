@@ -128,6 +128,9 @@ const YcloudDashboardPage = lazy(() =>
 const OcrDashboardPage = lazy(() =>
   import('@/pages/ocr/OcrDashboardPage').then((m) => ({ default: m.OcrDashboardPage })),
 );
+const ControlAdministrativoPage = lazy(() =>
+  import('@/pages/ocr/ControlAdministrativoPage').then((m) => ({ default: m.ControlAdministrativoPage })),
+);
 const OcrRemitosPage = lazy(() =>
   import('@/pages/ocr/OcrRemitosPage').then((m) => ({ default: m.OcrRemitosPage })),
 );
@@ -563,6 +566,14 @@ const router = createBrowserRouter([
                     element: (
                       <Suspense fallback={<PageLoader />}>
                         <OcrRemitosPage />
+                      </Suspense>
+                    ),
+                  },
+                  {
+                    path: 'control-administrativo',
+                    element: (
+                      <Suspense fallback={<PageLoader />}>
+                        <ControlAdministrativoPage />
                       </Suspense>
                     ),
                   },
