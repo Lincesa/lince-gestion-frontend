@@ -1,5 +1,9 @@
 import { ACCOUNT_REF_SEPARATOR, ACCOUNT_TYPE_OPTIONS, type AccountTypeOption } from '@/constants/conciliaciones';
 
+export function formatMatchDifference(amount: number): string {
+  return `$${amount.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
 export function formatCalendarDate(value: string | Date | null | undefined): string {
   if (!value) return '-';
   const raw = typeof value === 'string' ? value : value.toISOString();

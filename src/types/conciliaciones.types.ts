@@ -201,6 +201,10 @@ export type Match = {
   deltaDays: number;
   manual?: boolean;
   matchGroupId?: string | null;
+  amountDifference?: number | null;
+  differenceJustification?: string | null;
+  differenceJustifiedAt?: string | null;
+  differenceJustifiedBy?: { id: string; email: string; name: string | null } | null;
 };
 
 export type OriginalMatchReference =

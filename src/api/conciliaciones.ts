@@ -97,10 +97,11 @@ export const conciliacionesApi = {
     systemLineIds: string[],
     extractLineIds: string[],
     originalMatch?: OriginalMatchReference,
+    justification?: string,
   ) =>
     apiFetch<RunDetail>(`/conciliaciones/reconciliations/${runId}/match`, {
       method: 'POST',
-      body: JSON.stringify({ systemLineIds, extractLineIds, originalMatch }),
+      body: JSON.stringify({ systemLineIds, extractLineIds, originalMatch, justification }),
     }),
 
   exportRun: async (id: string): Promise<Blob> => {
