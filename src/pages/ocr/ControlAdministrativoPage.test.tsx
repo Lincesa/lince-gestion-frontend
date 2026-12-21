@@ -86,6 +86,18 @@ describe('Control administrativo', () => {
     expect(renderToStaticMarkup(<MonthClosePlaceholder />)).toContain('Un remito está listo para el cierre cuando tiene foto, firma y fue recibido en la oficina, y no tiene pendientes. La aclaración y el DNI no frenan el cierre.');
   });
 
+  it('turns the remito number into a link to the web photo only when the row has a web remito', () => {
+    const render = (category: Parameters<typeof ConciliationResults>[0]['category']) => renderToStaticMarkup(
+      <ConciliationResults result={conciliation} category={category} search="" onCategoryChange={vi.fn()} onSearchChange={vi.fn()} />,
+    );
+    const matched = render('matched');
+    expect(matched.match(/<button[^>]*aria-label="Ver remito 8-100"[^>]*>8-100<\/button>/g)).toHaveLength(2);
+    expect(render('missingInMaser')).toMatch(/<button[^>]*aria-label="Ver remito 8-300"[^>]*>8-300<\/button>/);
+    const missingInWeb = render('missingInWeb');
+    expect(missingInWeb).toContain('8-200');
+    expect(missingInWeb).not.toContain('Ver remito');
+  });
+
   it('renders counters and each category from the conciliation result', () => {
     const render = (category: Parameters<typeof ConciliationResults>[0]['category'], search = '') => renderToStaticMarkup(
       <ConciliationResults result={conciliation} category={category} search={search} onCategoryChange={vi.fn()} onSearchChange={vi.fn()} />,
@@ -123,7 +135,7 @@ describe('Control administrativo', () => {
     expect(html).not.toContain('3--340');
     expect(html).not.toContain('8-300');
     expect(html).not.toMatch(/<th[^>]*>Cliente<\/th>/);
-    expect(render('web--70')).toMatch(/<td[^>]*>WEB--70<\/td>/);
+    expect(render('web--70')).toMatch(/<td[^>]*><button[^>]*aria-label="Ver remito WEB--70"[^>]*>WEB--70<\/button><\/td>/);
     expect(render('3--340')).toContain('No hay remitos que coincidan con la búsqueda.');
   });
 
