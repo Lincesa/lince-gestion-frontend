@@ -12,6 +12,8 @@ const tabs = [
   { key: 'duplicates', label: 'Duplicados' },
   { key: 'annulled', label: 'Anulados' },
   { key: 'invalidNumbers', label: 'Sin número válido' },
+  { key: 'webInvalidNumbers', label: 'Web sin número válido' },
+  { key: 'webMatchesAnnulled', label: 'Web coincide con anulado' },
 ] as const;
 export type ConciliationCategory = (typeof tabs)[number]['key'];
 
@@ -19,6 +21,7 @@ const counters = [
   ['maser', 'MASER'], ['annulled', 'Anulados'], ['web', 'Web'],
   ['matched', 'Conciliados'], ['missingInWeb', 'Faltan en la web'], ['missingInMaser', 'Faltan en MASER'],
   ['possibleTypos', 'Posibles errores de tipeo'], ['duplicates', 'Duplicados'], ['invalidNumbers', 'Sin número válido'],
+  ['webInvalidNumbers', 'Web sin número válido'], ['webMatchesAnnulled', 'Web coincide con anulado'],
 ] as const;
 
 const typoReasons: Record<TypoReason, string> = {
@@ -53,7 +56,8 @@ function rowsFor(result: Conciliation, category: ConciliationCategory): ResultRo
       return [...rows.values()];
     }
     case 'matched':
-      return result.matched.map(({ maser, web }) => ({ key: `${maser.id}:${web.documentId}`, maser, web }));
+    case 'webMatchesAnnulled':
+      return result[category].map(({ maser, web }) => ({ key: `${maser.id}:${web.documentId}`, maser, web }));
     case 'possibleTypos':
       return result.possibleTypos.map(({ maser, web, reason }) => ({ key: `${maser.id}:${web.documentId}`, maser, web, detail: typoReasons[reason] }));
     case 'duplicates':
@@ -63,7 +67,8 @@ function rowsFor(result: Conciliation, category: ConciliationCategory): ResultRo
           : { key: `${key}:web:${row.documentId}`, web: row, detail };
       }));
     case 'missingInMaser':
-      return result.missingInMaser.map((web) => ({ key: web.documentId, web }));
+    case 'webInvalidNumbers':
+      return result[category].map((web) => ({ key: web.documentId, web }));
     default:
       return result[category].map((maser) => ({ key: maser.id, maser }));
   }
@@ -90,8 +95,10 @@ interface Column {
 }
 
 function columnsFor(category: ConciliationCategory): Column[] {
-  const showMaser = category !== 'missingInMaser';
-  const showWeb = category === 'maser' || category === 'matched' || category === 'possibleTypos' || category === 'missingInMaser' || category === 'duplicates';
+  const webOnly = category === 'missingInMaser' || category === 'webInvalidNumbers';
+  const showMaser = !webOnly;
+  const showWeb = webOnly || category === 'maser' || category === 'matched' || category === 'possibleTypos'
+    || category === 'duplicates' || category === 'webMatchesAnnulled';
   const columns: Column[] = [];
   if (showMaser) columns.push(
     { heading: 'Empresa', value: ({ maser }) => maser && companyLabels[maser.company] },

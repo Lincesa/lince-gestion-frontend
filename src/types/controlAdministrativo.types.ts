@@ -55,6 +55,8 @@ export interface Conciliation {
     possibleTypos: number;
     duplicates: number;
     invalidNumbers: number;
+    webInvalidNumbers: number;
+    webMatchesAnnulled: number;
   };
   matched: ConciliationPair[];
   missingInWeb: MaserRow[];
@@ -63,4 +65,6 @@ export interface Conciliation {
   duplicates: { side: 'maser' | 'web'; key: string; rows: (MaserRow | WebRow)[] }[];
   annulled: MaserRow[];
   invalidNumbers: MaserRow[];
+  webInvalidNumbers: WebRow[];
+  webMatchesAnnulled: ConciliationPair[];
 }

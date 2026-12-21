@@ -29,7 +29,7 @@ const web = (documentId: string, remitoRaw: string): WebRow => ({
 });
 const conciliation: Conciliation = {
   month: '2026-11', companies: ['LINCE'],
-  counters: { maser: 19, annulled: 2, web: 15, matched: 10, missingInWeb: 4, missingInMaser: 5, possibleTypos: 3, duplicates: 6, invalidNumbers: 7 },
+  counters: { maser: 19, annulled: 2, web: 15, matched: 10, missingInWeb: 4, missingInMaser: 5, possibleTypos: 3, duplicates: 6, invalidNumbers: 7, webInvalidNumbers: 8, webMatchesAnnulled: 9 },
   matched: [{ maser: maser('1', 'Cliente conciliado', '8-100'), web: web('1', '8-100') }],
   missingInWeb: [maser('2', 'Cliente sin foto', '8-200')],
   missingInMaser: [web('2', '8-300')],
@@ -40,6 +40,11 @@ const conciliation: Conciliation = {
   ],
   annulled: [maser('5', 'COMPROBANTE ANULADO', '8-600')],
   invalidNumbers: [{ ...maser('6', 'Cliente sin número', '3--340'), prefix: null, number: null }],
+  webInvalidNumbers: [{ ...web('5', 'WEB--70'), prefix: null, number: null }],
+  webMatchesAnnulled: [{
+    maser: maser('5', 'COMPROBANTE ANULADO', '8-600'),
+    web: { ...web('6', 'R0008-00000600'), transport: 'Transporte Norte', uploadedBy: 'María Díaz' },
+  }],
 };
 const maserImport: MaserImport = {
   id: 'import-1', company: 'LERCARA', month: '2026-11', fileName: 'noviembre.xls', rows: 36, annulled: 2,
@@ -93,14 +98,48 @@ describe('Control administrativo', () => {
     for (const value of ['Fecha remito', 'Subido', 'Transporte', 'Subido por', 'Cliente conciliado', 'Transporte Sur', 'Ana Pérez']) expect(render('matched')).toContain(value);
     expect(render('missingInWeb')).toContain('Cliente sin foto');
     expect(render('missingInMaser')).toContain('8-300');
+    expect(render('missingInMaser')).not.toContain('WEB--70');
+    expect(render('missingInMaser')).not.toContain('R0008-00000600');
+    expect(render('matched')).not.toContain('R0008-00000600');
     for (const value of ['8-400', '8-401', 'Un dígito distinto']) expect(render('possibleTypos')).toContain(value);
     for (const value of ['LINCE:8-500', 'LINCE:8-501', 'Cliente repetido', '8-501']) expect(render('duplicates')).toContain(value);
     expect(render('annulled')).toContain('COMPROBANTE ANULADO');
     expect(render('invalidNumbers')).toContain('3--340');
+    expect(render('invalidNumbers')).not.toContain('WEB--70');
     expect(render('maser', 'CLIENTE SIN FOTO')).toContain('8-200');
     expect(render('maser', 'CLIENTE SIN FOTO')).not.toContain('Cliente conciliado');
     expect(render('possibleTypos', '8-401')).toContain('Cliente de tipeo');
     expect(render('maser', 'no existe')).toContain('No hay remitos que coincidan con la búsqueda.');
+  });
+
+  it('shows web rows without valid numbers in their own counter and searchable web table', () => {
+    const render = (search = '') => renderToStaticMarkup(<ConciliationResults result={conciliation}
+      category="webInvalidNumbers" search={search} onCategoryChange={vi.fn()} onSearchChange={vi.fn()} />);
+    const html = render();
+    expect(html).toMatch(/<dt[^>]*>Web sin número válido<\/dt><dd[^>]*>8<\/dd>/);
+    expect(html).toMatch(/<button[^>]*aria-selected="true"[^>]*>Web sin número válido<\/button>/);
+    for (const heading of ['N° remito', 'Fecha remito', 'Subido', 'Transporte', 'Subido por']) expect(html).toMatch(new RegExp(`<th[^>]*>${heading}</th>`));
+    for (const value of ['WEB--70', '17/11/2026', 'Transporte Sur', 'Ana Pérez']) expect(html).toContain(value);
+    expect(html).not.toContain('3--340');
+    expect(html).not.toContain('8-300');
+    expect(html).not.toMatch(/<th[^>]*>Cliente<\/th>/);
+    expect(render('web--70')).toMatch(/<td[^>]*>WEB--70<\/td>/);
+    expect(render('3--340')).toContain('No hay remitos que coincidan con la búsqueda.');
+  });
+
+  it('shows web matches to annulled MASER rows in their own counter and searchable pair table', () => {
+    const render = (search = '') => renderToStaticMarkup(<ConciliationResults result={conciliation}
+      category="webMatchesAnnulled" search={search} onCategoryChange={vi.fn()} onSearchChange={vi.fn()} />);
+    const html = render();
+    expect(html).toMatch(/<dt[^>]*>Web coincide con anulado<\/dt><dd[^>]*>9<\/dd>/);
+    expect(html).toMatch(/<button[^>]*aria-selected="true"[^>]*>Web coincide con anulado<\/button>/);
+    for (const heading of ['N° remito MASER', 'Fecha', 'Zona', 'Cliente', 'Factura', 'N° remito web', 'Fecha remito', 'Subido', 'Transporte', 'Subido por']) expect(html).toMatch(new RegExp(`<th[^>]*>${heading}</th>`));
+    for (const value of ['8-600', 'COMPROBANTE ANULADO', 'R0008-00000600', 'Transporte Norte', 'María Díaz']) expect(html).toContain(value);
+    expect(html).not.toContain('Cliente conciliado');
+    expect(render('comprobante anulado')).toContain('R0008-00000600');
+    expect(render('r0008-00000600')).toContain('COMPROBANTE ANULADO');
+    expect(render('8-600')).toContain('María Díaz');
+    expect(render('8-100')).toContain('No hay remitos que coincidan con la búsqueda.');
   });
 
   it('sends the file and explicit company as multipart to the imports endpoint', async () => {
