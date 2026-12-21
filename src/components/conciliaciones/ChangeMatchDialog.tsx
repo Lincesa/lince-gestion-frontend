@@ -1,10 +1,10 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useId } from 'react';
 import { toast } from 'sonner';
 import { Dialog } from '@/components/ui/Dialog';
 import { Button } from '@/components/ui/Button';
 import { conciliacionesApi } from '@/api/conciliaciones';
 import type { ExtractLine, OriginalMatchReference, SystemLine } from '@/types/conciliaciones.types';
-import { formatCalendarDate } from '@/utils/conciliaciones';
+import { formatCalendarDate, formatMatchDifference } from '@/utils/conciliaciones';
 
 /**
  * Filters a set of system lines by a case-insensitive, whitespace-trimmed
@@ -42,6 +42,7 @@ interface ChangeMatchDialogProps {
   currentSystemIds: string[];
   currentExtractIds: string[];
   originalMatch?: OriginalMatchReference;
+  initialJustification?: string | null;
   blockedSystemIds?: Set<string>;
   blockedExtractIds?: Set<string>;
   onSuccess: () => void;
@@ -56,6 +57,7 @@ export function ChangeMatchDialog({
   currentSystemIds,
   currentExtractIds,
   originalMatch,
+  initialJustification,
   blockedSystemIds = new Set(),
   blockedExtractIds = new Set(),
   onSuccess,
@@ -64,13 +66,16 @@ export function ChangeMatchDialog({
   const [selectedExtractIds, setSelectedExtractIds] = useState<Set<string>>(new Set(currentExtractIds));
   const [loading, setLoading] = useState(false);
   const [systemQuery, setSystemQuery] = useState('');
+  const [justification, setJustification] = useState(initialJustification ?? '');
+  const justificationId = useId();
 
   useEffect(() => {
     if (!open) return;
     setSelectedSystemIds(new Set(currentSystemIds));
     setSelectedExtractIds(new Set(currentExtractIds));
     setSystemQuery('');
-  }, [open, currentSystemIds, currentExtractIds]);
+    setJustification(initialJustification ?? '');
+  }, [open, currentSystemIds, currentExtractIds, initialJustification]);
 
   const availableSystems = useMemo(() => {
     const current = new Set(currentSystemIds);
@@ -101,7 +106,11 @@ export function ChangeMatchDialog({
   );
 
   const difference = extractSum - systemSum;
-  const isValid = selectedSystemIds.size > 0 && selectedExtractIds.size > 0 && Math.abs(difference) <= 0.01;
+  const hasBothSides = selectedSystemIds.size > 0 && selectedExtractIds.size > 0;
+  const sumsMatch = hasBothSides && Math.abs(difference) <= 0.01;
+  const needsJustification = hasBothSides && Math.abs(difference) > 0.01;
+  const trimmedJustification = justification.trim();
+  const isValid = sumsMatch || (needsJustification && trimmedJustification.length > 0);
 
   const toggleSystem = (id: string) => {
     const next = new Set(selectedSystemIds);
@@ -119,7 +128,9 @@ export function ChangeMatchDialog({
 
   const handleSubmit = async () => {
     if (!isValid) {
-      toast.error('Las sumas de sistema y extracto deben coincidir');
+      toast.error(needsJustification
+        ? 'Agregá una justificación para matchear igual'
+        : 'Seleccioná al menos una fila de sistema y una de extracto');
       return;
     }
     setLoading(true);
@@ -129,6 +140,7 @@ export function ChangeMatchDialog({
         Array.from(selectedSystemIds),
         Array.from(selectedExtractIds),
         originalMatch,
+        needsJustification ? trimmedJustification : undefined,
       );
       onSuccess();
       onClose();
@@ -141,12 +153,12 @@ export function ChangeMatchDialog({
 
   return (
     <Dialog open={open} onClose={onClose} title="Cambiar match" panelClassName="!max-w-7xl max-h-[90vh] overflow-hidden">
-      <div className="flex max-h-[calc(90vh-7rem)] flex-col gap-4">
+      <div className="flex max-h-[calc(90vh-7rem)] flex-col gap-4 overflow-y-auto">
         <p className="text-xs text-muted-foreground">
-          Seleccioná una o más filas de sistema y una o más filas de extracto. Ambas sumas deben coincidir.
+          Seleccioná una o más filas de sistema y una o más filas de extracto. Si las sumas difieren, agregá una justificación.
         </p>
 
-        <div className="grid min-h-0 flex-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+        <div className="grid shrink-0 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
           <div className="min-w-0 space-y-2">
             <div className="flex items-center justify-between">
               <h4 className="text-sm font-medium">Sistema</h4>
@@ -236,10 +248,29 @@ export function ChangeMatchDialog({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+        {needsJustification && (
+          <div className="shrink-0 space-y-1">
+            <label className="block text-sm font-medium" htmlFor={justificationId}>Justificación de la diferencia</label>
+            <p id={`${justificationId}-hint`} className="text-xs text-muted-foreground">
+              Los montos difieren en {formatMatchDifference(Math.abs(difference))}. Para matchear igual, explicá la diferencia.
+            </p>
+            <textarea
+              id={justificationId}
+              aria-describedby={`${justificationId}-hint`}
+              required
+              maxLength={1000}
+              rows={2}
+              value={justification}
+              onChange={(event) => setJustification(event.target.value)}
+              className="w-full rounded-md border border-input bg-background px-2 py-1 text-sm"
+            />
+          </div>
+        )}
+
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t pt-4">
           <span className="text-sm">
-            Diferencia: <strong className={isValid ? 'text-green-700 dark:text-green-200' : 'text-destructive'}>${difference.toFixed(2)}</strong>
-            {isValid && <span className="ml-2 text-green-700 dark:text-green-200">✓ Coincide</span>}
+            Diferencia: <strong className={sumsMatch ? 'text-green-700 dark:text-green-200' : 'text-destructive'}>${difference.toFixed(2)}</strong>
+            {sumsMatch && <span className="ml-2 text-green-700 dark:text-green-200">✓ Coincide</span>}
           </span>
           <div className="flex gap-2">
             <Button variant="outline" onClick={onClose}>Cancelar</Button>

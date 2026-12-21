@@ -8,7 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { CollapsibleSection } from '@/components/ui/CollapsibleSection';
 import { ChangeMatchDialog } from './ChangeMatchDialog';
 import { hasCarryoverContext, type UnmatchedSystem, type SystemLine, type ExtractLine, type Match, type OriginalMatchReference, type PendingItem } from '@/types/conciliaciones.types';
-import { formatCalendarDate } from '@/utils/conciliaciones';
+import { formatCalendarDate, formatMatchDifference } from '@/utils/conciliaciones';
 
 interface WorkspacePanelProps {
   matches: Match[];
@@ -44,6 +44,22 @@ const originalMatchFromGroupKey = (groupKey: string | null): OriginalMatchRefere
   return undefined;
 };
 
+function MatchDifferenceBadge({ match }: { match?: Match }) {
+  if (match?.amountDifference == null || !match.differenceJustification) return null;
+  const who = match.differenceJustifiedBy?.name || match.differenceJustifiedBy?.email;
+  const title = [
+    `Justificación: ${match.differenceJustification}`,
+    who && `Por: ${who}`,
+    match.differenceJustifiedAt && `Fecha: ${formatCalendarDate(match.differenceJustifiedAt)}`,
+  ].filter(Boolean).join(' · ');
+
+  return (
+    <span title={title} className="ml-2 inline-block rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-900 dark:bg-amber-900 dark:text-amber-100">
+      Dif. {formatMatchDifference(match.amountDifference)} justificada
+    </span>
+  );
+}
+
 export function WorkspacePanel({ matches, unmatchedSystem, unmatchedExtract, systemLines, extractLines, systemById, extractById, onSave, onFinalize, onChangeMatchSuccess, onJustifySystem, onJustifyExtract, onConvertExtractToPending, runId, pendingAreaBySystemLineId, pendingItems = [] }: WorkspacePanelProps) {
   const [workItems, setWorkItems] = useState<Map<string, { area: string; status: 'OVERDUE' | 'DEFERRED'; note: string }>>(new Map());
   const [selectedItems, setSelectedItems] = useState<Set<string>>(new Set());
@@ -56,6 +72,7 @@ export function WorkspacePanel({ matches, unmatchedSystem, unmatchedExtract, sys
     systemIds: string[];
     extractIds: string[];
     groupKey: string | null;
+    justification?: string | null;
   } | null>(null);
   const [expandedSystemId, setExpandedSystemId] = useState<string | null>(null);
   const [expandedExtractId, setExpandedExtractId] = useState<string | null>(null);
@@ -113,6 +130,17 @@ export function WorkspacePanel({ matches, unmatchedSystem, unmatchedExtract, sys
     return m;
   }, [matches]);
 
+  const justifiedMatches = useMemo(() => {
+    const bySystem = new Map<string, Match>();
+    const byExtract = new Map<string, Match>();
+    for (const match of matches) {
+      if (match.amountDifference == null || !match.differenceJustification) continue;
+      bySystem.set(match.systemLineId, match);
+      byExtract.set(match.extractLineId, match);
+    }
+    return { bySystem, byExtract };
+  }, [matches]);
+
   const matchGroupKey = (match: Match) => match.matchGroupId ? `group:${match.matchGroupId}` : `system:${match.systemLineId}`;
 
   const openChangeMatchFromSystem = (systemId: string) => {
@@ -123,6 +151,7 @@ export function WorkspacePanel({ matches, unmatchedSystem, unmatchedExtract, sys
       systemIds: groupMatches.length > 0 ? [...new Set(groupMatches.map((match) => match.systemLineId))] : [systemId],
       extractIds: groupMatches.length > 0 ? [...new Set(groupMatches.map((match) => match.extractLineId))] : [],
       groupKey,
+      justification: directMatches[0]?.differenceJustification,
     });
   };
 
@@ -134,6 +163,7 @@ export function WorkspacePanel({ matches, unmatchedSystem, unmatchedExtract, sys
       systemIds: groupMatches.length > 0 ? [...new Set(groupMatches.map((match) => match.systemLineId))] : [],
       extractIds: groupMatches.length > 0 ? [...new Set(groupMatches.map((match) => match.extractLineId))] : [extractId],
       groupKey,
+      justification: directMatches[0]?.differenceJustification,
     });
   };
 
@@ -280,7 +310,10 @@ export function WorkspacePanel({ matches, unmatchedSystem, unmatchedExtract, sys
                               <TableCell>{formatCalendarDate(sys.issueDate)}</TableCell>
                               <TableCell>{formatCalendarDate(sys.dueDate)}</TableCell>
                               <TableCell>${sys.amount.toFixed(2)}</TableCell>
-                              <TableCell>{isMatched ? 'Correcto' : un?.status === 'OVERDUE' ? 'Vencido' : 'Diferido'}</TableCell>
+                              <TableCell>
+                                {isMatched ? 'Correcto' : un?.status === 'OVERDUE' ? 'Vencido' : 'Diferido'}
+                                <MatchDifferenceBadge match={justifiedMatches.bySystem.get(sys.id)} />
+                              </TableCell>
                               {runId && (
                                 <TableCell onClick={(e) => e.stopPropagation()}>
                                   <Button variant="outline" size="sm" onClick={() => openChangeMatchFromSystem(sys.id)}>
@@ -322,7 +355,10 @@ export function WorkspacePanel({ matches, unmatchedSystem, unmatchedExtract, sys
                               <TableCell>{formatCalendarDate(ext.date)}</TableCell>
                               <TableCell className="max-w-[200px] truncate">{ext.concept || '-'}</TableCell>
                               <TableCell>${ext.amount.toFixed(2)}</TableCell>
-                              <TableCell>{isMatched ? 'Correcto' : 'Solo extracto'}</TableCell>
+                              <TableCell>
+                                {isMatched ? 'Correcto' : 'Solo extracto'}
+                                <MatchDifferenceBadge match={justifiedMatches.byExtract.get(ext.id)} />
+                              </TableCell>
                               {runId && (
                                 <TableCell onClick={(e) => e.stopPropagation()}>
                                   <Button variant="outline" size="sm" onClick={() => openChangeMatchFromExtract(ext.id)}>
@@ -590,6 +626,7 @@ export function WorkspacePanel({ matches, unmatchedSystem, unmatchedExtract, sys
           currentSystemIds={changeMatchSelection.systemIds}
           currentExtractIds={changeMatchSelection.extractIds}
           originalMatch={originalMatchFromGroupKey(changeMatchSelection.groupKey)}
+          initialJustification={changeMatchSelection.justification}
           blockedSystemIds={blockedSystemIdsForDialog}
           blockedExtractIds={blockedExtractIdsForDialog}
           onSuccess={() => { onChangeMatchSuccess?.(); setChangeMatchSelection(null); }}
