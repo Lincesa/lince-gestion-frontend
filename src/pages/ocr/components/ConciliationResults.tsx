@@ -1,7 +1,8 @@
-import { useMemo, type ReactNode } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import type { Conciliation, MaserRow, TypoReason, WebRow } from '@/types/controlAdministrativo.types';
 import { formatEsArDateTime } from '@/utils/remitoAnnul';
 import { companyLabels, ControlTabs } from './ControlAdministrativoCards';
+import { RemitoImageModal } from './RemitoImageModal';
 
 const tabs = [
   { key: 'maser', label: 'Remitos MASER' },
@@ -94,7 +95,19 @@ interface Column {
   value: (row: ResultRow) => ReactNode;
 }
 
-function columnsFor(category: ConciliationCategory): Column[] {
+/** A remito number becomes a link to the web photo whenever the row has a web remito. */
+function remitoNumber(row: ResultRow, raw: string | undefined, openRemito: (documentId: string) => void): ReactNode {
+  if (!raw || !row.web?.documentId) return raw;
+  const documentId = row.web.documentId;
+  return (
+    <button type="button" aria-label={`Ver remito ${raw}`} onClick={() => openRemito(documentId)}
+      className="font-medium text-primary underline underline-offset-2 hover:text-primary/80">
+      {raw}
+    </button>
+  );
+}
+
+function columnsFor(category: ConciliationCategory, openRemito: (documentId: string) => void): Column[] {
   const webOnly = category === 'missingInMaser' || category === 'webInvalidNumbers';
   const showMaser = !webOnly;
   const showWeb = webOnly || category === 'maser' || category === 'matched' || category === 'possibleTypos'
@@ -102,14 +115,14 @@ function columnsFor(category: ConciliationCategory): Column[] {
   const columns: Column[] = [];
   if (showMaser) columns.push(
     { heading: 'Empresa', value: ({ maser }) => maser && companyLabels[maser.company] },
-    { heading: showWeb ? 'N° remito MASER' : 'N° remito', value: ({ maser }) => maser?.remitoRaw },
+    { heading: showWeb ? 'N° remito MASER' : 'N° remito', value: (row) => remitoNumber(row, row.maser?.remitoRaw, openRemito) },
     { heading: 'Fecha', value: ({ maser }) => dateOnly(maser?.date) },
     { heading: 'Zona', value: ({ maser }) => maser?.zone },
     { heading: 'Cliente', value: ({ maser }) => maser?.client },
     { heading: 'Factura', value: ({ maser }) => maser?.invoice },
   );
   if (showWeb) columns.push(
-    { heading: showMaser ? 'N° remito web' : 'N° remito', value: ({ web }) => web?.remitoRaw },
+    { heading: showMaser ? 'N° remito web' : 'N° remito', value: (row) => remitoNumber(row, row.web?.remitoRaw, openRemito) },
     { heading: 'Fecha remito', value: ({ web }) => dateOnly(web?.remitoDate) },
     { heading: 'Subido', value: ({ web }) => web?.uploadedAt && formatEsArDateTime(web.uploadedAt) },
     { heading: 'Transporte', value: ({ web }) => web?.transport },
@@ -132,7 +145,9 @@ export function ConciliationResults({ result, category, search, onCategoryChange
   const rows = useMemo(() => rowsFor(result, category), [result, category]);
   const query = normalize(search);
   const filtered = query ? rows.filter((row) => matchesSearch(row, query)) : rows;
-  const columns = columnsFor(category);
+  const [openDocumentId, setOpenDocumentId] = useState<string | null>(null);
+  const closeRemito = useCallback(() => setOpenDocumentId(null), []);
+  const columns = columnsFor(category, setOpenDocumentId);
 
   return (
     <div className="space-y-4">
@@ -172,6 +187,7 @@ export function ConciliationResults({ result, category, search, onCategoryChange
           )}
         </div>
       </section>
+      {openDocumentId && <RemitoImageModal documentId={openDocumentId} onClose={closeRemito} />}
     </div>
   );
 }
