@@ -1,5 +1,5 @@
 import { NavLink, Outlet } from 'react-router-dom';
-import { Camera, LayoutDashboard, Settings, Tag } from 'lucide-react';
+import { Camera, ClipboardCheck, LayoutDashboard, Settings, Tag } from 'lucide-react';
 import { useAppSelector } from '@/store';
 import { GlobalRole, ModuleKey } from '@/types';
 import { isFieldUser } from '@/auth/profile';
@@ -33,6 +33,10 @@ export function OcrLayout() {
         <NavLink to="/ocr/remitos" className={navClass}>
           <Camera className="h-4 w-4" />
           Remitos
+        </NavLink>
+        <NavLink to="/ocr/control-administrativo" className={navClass}>
+          <ClipboardCheck className="h-4 w-4" />
+          Control administrativo
         </NavLink>
         {/* Facturas y retenciones pausadas temporalmente en el front. */}
         {isSuperAdmin && (
