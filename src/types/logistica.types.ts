@@ -67,9 +67,13 @@ export interface TransportMemberView {
   active: boolean;
 }
 
-export interface TransportView {
+export interface ComplianceTransportView {
   id: string;
   name: string;
+  ownFleet: boolean;
+}
+
+export interface TransportView extends ComplianceTransportView {
   slug: string;
   allowedPrefijos: string[];
   active: boolean;
