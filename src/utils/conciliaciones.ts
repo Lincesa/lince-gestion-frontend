@@ -1,3 +1,4 @@
+import type { RunDetail } from '@/types/conciliaciones.types';
 import { ACCOUNT_REF_SEPARATOR, ACCOUNT_TYPE_OPTIONS, type AccountTypeOption } from '@/constants/conciliaciones';
 
 export function formatMatchDifference(amount: number): string {
@@ -127,4 +128,33 @@ export function groupConceptVariants(
   return Array.from(byKey.entries())
     .map(([key, { label, variants }]) => ({ key, label, variants }))
     .sort((a, b) => a.label.localeCompare(b.label));
+}
+
+/**
+ * Items that keep a reconciliation from closing. Mirrors the API rule
+ * (Trello #125): only bank-extract lines without a match need a justification
+ * or an open pending with a note, and extract pending items need their note.
+ * Overdue and deferred system lines, and their pending items, may stay open
+ * into the next period.
+ */
+export function closeBlockers(detail: RunDetail): string[] {
+  const openExtractPendings = (detail.pendingItems ?? []).filter(
+    (p) => p.status !== 'RESOLVED' && p.extractLineId,
+  );
+  const pendingByExtract = new Set(
+    openExtractPendings.filter((p) => (p.note ?? '').trim()).map((p) => p.extractLineId!),
+  );
+  const missing: string[] = [];
+  for (const row of detail.unmatchedExtract ?? []) {
+    if (!(row.justification ?? '').trim() && !pendingByExtract.has(row.extractLineId)) {
+      const line = detail.extractLines.find((l) => l.id === row.extractLineId);
+      missing.push(`Extracto sin justificar: ${line?.concept || row.extractLineId.slice(0, 8)}`);
+    }
+  }
+  for (const pending of openExtractPendings) {
+    if (!(pending.note ?? '').trim()) {
+      missing.push(`Pendiente sin nota (${pending.area})`);
+    }
+  }
+  return missing;
 }
