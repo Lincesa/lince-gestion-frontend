@@ -25,36 +25,7 @@ import { BANK_OPTIONS, COMPANY_OPTIONS } from '@/constants/conciliaciones';
 import { GlobalRole } from '@/types/auth.types';
 import type { RunDetail } from '@/types/conciliaciones.types';
 import type { RunDetailSection } from '@/components/conciliaciones/RunDetailSidebar';
-import { formatCalendarDate, toDateInputValue } from '@/utils/conciliaciones';
-
-function closeBlockers(detail: RunDetail): string[] {
-  const openPendings = (detail.pendingItems ?? []).filter((p) => p.status !== 'RESOLVED');
-  const pendingBySystem = new Set(
-    openPendings.filter((p) => p.systemLineId && (p.note ?? '').trim()).map((p) => p.systemLineId!),
-  );
-  const pendingByExtract = new Set(
-    openPendings.filter((p) => p.extractLineId && (p.note ?? '').trim()).map((p) => p.extractLineId!),
-  );
-  const missing: string[] = [];
-  for (const row of detail.unmatchedExtract ?? []) {
-    if (!(row.justification ?? '').trim() && !pendingByExtract.has(row.extractLineId)) {
-      const line = detail.extractLines.find((l) => l.id === row.extractLineId);
-      missing.push(`Extracto sin justificar: ${line?.concept || row.extractLineId.slice(0, 8)}`);
-    }
-  }
-  for (const row of detail.unmatchedSystem ?? []) {
-    if (!(row.justification ?? '').trim() && !pendingBySystem.has(row.systemLineId)) {
-      const line = detail.systemLines.find((l) => l.id === row.systemLineId);
-      missing.push(`Sistema sin justificar: ${line?.description || row.systemLineId.slice(0, 8)}`);
-    }
-  }
-  for (const pending of openPendings) {
-    if (!(pending.note ?? '').trim()) {
-      missing.push(`Pendiente sin nota (${pending.area})`);
-    }
-  }
-  return missing;
-}
+import { closeBlockers, formatCalendarDate, toDateInputValue } from '@/utils/conciliaciones';
 
 export function RunDetailPage() {
   const { id } = useParams<{ id: string }>();
