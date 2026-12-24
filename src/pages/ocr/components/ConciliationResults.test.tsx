@@ -77,6 +77,20 @@ describe('Conciliation faltantes (Trello #105)', () => {
     expect(justified).toMatch(/aria-label="Justificar remito 8-202"[^>]*checked/);
   });
 
+  it('keeps justified missing-in-web rows in the Remitos MASER overview', () => {
+    const html = render('maser');
+    expect(html).toContain('8-202');
+    expect(html).toContain('Falta en la web (justificado)');
+  });
+
+  it('renders no justify controls without write access in either tab', () => {
+    for (const category of ['missingInWeb', 'missingInMaser'] as const) {
+      const html = render(category, undefined);
+      expect(html).not.toMatch(/aria-label="Justificar remito/);
+      expect(html).not.toMatch(/aria-label="Comentario del remito/);
+    }
+  });
+
   it('shows justifications read-only without write access', () => {
     const html = render('missingInWeb', undefined, true);
     expect(html).toContain('Va por otro circuito');

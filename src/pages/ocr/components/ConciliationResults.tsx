@@ -67,6 +67,8 @@ function rowsFor(result: Conciliation, category: ConciliationCategory, showJusti
         const detail = key === 'missingInWeb' ? 'Falta en la web' : key === 'annulled' ? 'Anulado' : 'Sin número válido';
         for (const maser of result[key]) rows.set(maser.id, { key: maser.id, maser, detail });
       }
+      // Justified faltantes leave the pending lists, never the full MASER overview.
+      for (const maser of result.justifiedMissingInWeb ?? []) rows.set(maser.id, { key: maser.id, maser, detail: 'Falta en la web (justificado)' });
       for (const { maser, web } of result.possibleTypos) rows.set(maser.id, { key: maser.id, maser, web, detail: 'Posible error de tipeo' });
       for (const { maser, web } of result.matched) rows.set(maser.id, { key: maser.id, maser, web, detail: 'Conciliado' });
       return [...rows.values()];

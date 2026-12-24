@@ -32,6 +32,11 @@ describe('conciliation table sorting and filtering (Trello #105, S1)', () => {
     expect(sortRows(remitos, remitoSortValue, 'asc').map(({ remitoRaw }) => remitoRaw)).toEqual(['8-9999', '8-60461', '10-24235', 'texto']);
   });
 
+  it('keeps empty values last when sorting descending', () => {
+    const values = [{ v: '2026-11-03' }, { v: null }, { v: '2026-11-01' }, { v: '' }];
+    expect(sortRows(values, (row) => row.v, 'desc').map((row) => row.v)).toEqual(['2026-11-03', '2026-11-01', null, '']);
+  });
+
   it('keeps rows matching every column filter, ignoring case and accents', () => {
     const text = (row: (typeof rows)[number], column: string) => (column === 'Zona' ? row.zone : row.date ?? '');
     expect(filterByColumns(rows, { Zona: 'nór' }, text).map(({ id }) => id)).toEqual(['b']);
