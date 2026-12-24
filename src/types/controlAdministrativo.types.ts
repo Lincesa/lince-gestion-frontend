@@ -29,10 +29,31 @@ export interface MaserRow extends RemitoNumber {
 
 export interface WebRow extends RemitoNumber {
   documentId: string;
-  remitoDate: string;
+  /** OCR date; null when unreadable. */
+  remitoDate: string | null;
   uploadedAt: string;
   transport: string | null;
   uploadedBy: string | null;
+  /** The OCR date looks misread ("Fecha a revisar"). */
+  dateMismatch?: boolean;
+}
+
+export type FaltanteKind = 'MISSING_IN_WEB' | 'MISSING_IN_MASER';
+export type FaltanteReason = 'CORREGIDO_EN_MASER' | 'OTRO';
+
+export interface FaltanteJustification {
+  reason: FaltanteReason;
+  comment: string;
+  at: string;
+  by: { id: string; name: string | null; email: string };
+}
+
+export interface FaltanteFields {
+  /** Conciliation identifier used to justify the faltante. */
+  key: string;
+  justification: FaltanteJustification | null;
+  /** Marked "corregido en MASER" but still missing in a newer MASER Excel. */
+  reappeared: boolean;
 }
 
 export interface ConciliationPair {
@@ -57,10 +78,14 @@ export interface Conciliation {
     invalidNumbers: number;
     webInvalidNumbers: number;
     webMatchesAnnulled: number;
+    justifiedMissingInWeb?: number;
+    justifiedMissingInMaser?: number;
   };
   matched: ConciliationPair[];
-  missingInWeb: MaserRow[];
-  missingInMaser: WebRow[];
+  missingInWeb: (MaserRow & FaltanteFields)[];
+  missingInMaser: (WebRow & FaltanteFields)[];
+  justifiedMissingInWeb?: (MaserRow & FaltanteFields)[];
+  justifiedMissingInMaser?: (WebRow & FaltanteFields)[];
   possibleTypos: (ConciliationPair & { reason: TypoReason })[];
   duplicates: { side: 'maser' | 'web'; key: string; rows: (MaserRow | WebRow)[] }[];
   annulled: MaserRow[];
@@ -70,7 +95,7 @@ export interface Conciliation {
 }
 
 export type PendingReason = 'FALTANTE' | 'FOTO_ILEGIBLE' | 'RECLAMADO_CHOFER' | 'VOLVIO_LOGISTICA' | 'OTRO';
-export type CloseState = 'ANULADO' | 'LISTO' | 'PENDIENTE' | 'SIN_FOTO' | 'SIN_FIRMA' | 'SIN_RECIBIR';
+export type CloseState = 'ANULADO' | 'LISTO' | 'JUSTIFICADO' | 'PENDIENTE' | 'SIN_FOTO' | 'SIN_FIRMA' | 'SIN_RECIBIR';
 
 type ControlActor = MaserImport['importedBy'];
 
@@ -84,6 +109,8 @@ export interface CloseRow extends Pick<MaserRow, 'company' | 'date' | 'zone' | '
   dni: boolean;
   received: { at: string; by: ControlActor } | null;
   pending: { reason: PendingReason; note: string | null; at: string } | null;
+  /** Justified as missing in the web: it does not block the close. */
+  justification?: FaltanteJustification | null;
   state: CloseState;
 }
 
@@ -104,6 +131,7 @@ export interface MonthClose {
     withoutSignature: number;
     withoutClarificationOrDni: number;
     ready: number;
+    justified?: number;
     progress: number;
   };
   blocking: number;

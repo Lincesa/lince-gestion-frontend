@@ -1,5 +1,8 @@
 import { api, API_BASE_URL, apiFetch, getAccessToken } from './client';
-import type { CloseRow, Conciliation, MaserCompany, MaserImport, MonthClose, MonthClosedInfo, PendingReason } from '@/types/controlAdministrativo.types';
+import type {
+  CloseRow, Conciliation, FaltanteJustification, FaltanteKind, FaltanteReason, MaserCompany, MaserImport, MonthClose,
+  MonthClosedInfo, PendingReason,
+} from '@/types/controlAdministrativo.types';
 
 const BASE = '/ocr/control-administrativo';
 const CIERRE = `${BASE}/cierre`;
@@ -23,6 +26,12 @@ function monthQuery(month: string, company?: MaserCompany): URLSearchParams {
 
 export function getConciliation(month: string, company?: MaserCompany): Promise<Conciliation> {
   return api.get(`${BASE}/conciliacion?${monthQuery(month, company)}`);
+}
+
+export function setFaltanteJustification(
+  month: string, kind: FaltanteKind, faltante: string, reason: FaltanteReason | null, comment?: string,
+): Promise<FaltanteJustification | null> {
+  return api.put(`${BASE}/conciliacion/justification`, { month, kind, key: faltante, reason, comment });
 }
 
 export function getMonthClose(month: string, company?: MaserCompany): Promise<MonthClose> {

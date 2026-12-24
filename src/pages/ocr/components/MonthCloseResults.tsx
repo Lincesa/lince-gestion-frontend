@@ -14,6 +14,7 @@ const reasons = {
 
 const states: Record<CloseState, { label: string; filter: string; color: string }> = {
   LISTO: { label: 'Listo', filter: 'Listos', color: 'bg-green-100 text-green-800' },
+  JUSTIFICADO: { label: 'Justificado', filter: 'Justificados', color: 'bg-green-50 text-green-800' },
   PENDIENTE: { label: 'Pendiente', filter: 'Pendientes', color: 'bg-amber-100 text-amber-900' },
   SIN_RECIBIR: { label: 'Sin recibir', filter: 'Sin recibir', color: 'bg-blue-100 text-blue-800' },
   SIN_FIRMA: { label: 'Sin firma', filter: 'Sin firma', color: 'bg-red-100 text-red-800' },
@@ -129,7 +130,7 @@ export function MonthCloseResults({ result, writeActions, saving = false, export
       <section className={`${panel} space-y-2 p-4`}>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h3 className="font-semibold">Avance del cierre</h3>
-          <span className="text-sm text-muted-foreground">{counters.ready} de {counters.maser - counters.annulled} listos para cerrar · {counters.progress}%</span>
+          <span className="text-sm text-muted-foreground">{counters.ready + (counters.justified ?? 0)} de {counters.maser - counters.annulled} listos para cerrar · {counters.progress}%</span>
         </div>
         <progress aria-label="Avance del cierre" value={counters.progress} max={100} className="block h-3 w-full accent-primary" />
       </section>
@@ -185,7 +186,8 @@ export function MonthCloseResults({ result, writeActions, saving = false, export
                       <td>{row.annulled ? '—' : writeActions ? (
                         <PendingControls key={JSON.stringify(row.pending)} row={row} disabled={locked} onPending={writeActions.onPending} />
                       ) : row.pending ? <>{reasons[row.pending.reason]}{row.pending.note && <p>{row.pending.note}</p>}</> : '—'}</td>
-                      <td><span className={`${chip} ${badge.color}`}>{badge.label}</span></td>
+                      <td><span className={`${chip} ${badge.color}`}>{badge.label}</span>
+                        {row.justification && <p className="mt-1 whitespace-normal text-xs text-muted-foreground">{row.justification.comment}</p>}</td>
                     </tr>
                   );
                 })}
