@@ -31,8 +31,8 @@ const conciliation: Conciliation = {
   month: '2026-11', companies: ['LINCE'],
   counters: { maser: 19, annulled: 2, web: 15, matched: 10, missingInWeb: 4, missingInMaser: 5, possibleTypos: 3, duplicates: 6, invalidNumbers: 7, webInvalidNumbers: 8, webMatchesAnnulled: 9 },
   matched: [{ maser: maser('1', 'Cliente conciliado', '8-100'), web: web('1', '8-100') }],
-  missingInWeb: [maser('2', 'Cliente sin foto', '8-200')],
-  missingInMaser: [web('2', '8-300')],
+  missingInWeb: [{ ...maser('2', 'Cliente sin foto', '8-200'), key: 'LINCE:8-200', justification: null, reappeared: false }],
+  missingInMaser: [{ ...web('2', '8-300'), key: 'LINCE:8-300', justification: null, reappeared: false }],
   possibleTypos: [{ maser: maser('3', 'Cliente de tipeo', '8-400'), web: web('3', '8-401'), reason: 'digit' }],
   duplicates: [
     { side: 'maser', key: 'LINCE:8-500', rows: [maser('4', 'Cliente repetido', '8-500')] },
@@ -129,11 +129,11 @@ describe('Control administrativo', () => {
     const html = render();
     expect(html).toMatch(/<dt[^>]*>Web sin número válido<\/dt><dd[^>]*>8<\/dd>/);
     expect(html).toMatch(/<button[^>]*aria-selected="true"[^>]*>Web sin número válido<\/button>/);
-    for (const heading of ['N° remito', 'Fecha remito', 'Subido', 'Transporte', 'Subido por']) expect(html).toMatch(new RegExp(`<th[^>]*>${heading}</th>`));
+    for (const heading of ['N° remito', 'Fecha remito', 'Subido', 'Transporte', 'Subido por']) expect(html).toContain(`aria-label="Ordenar por ${heading}"`);
     for (const value of ['WEB--70', '17/11/2026', 'Transporte Sur', 'Ana Pérez']) expect(html).toContain(value);
     expect(html).not.toContain('3--340');
     expect(html).not.toContain('8-300');
-    expect(html).not.toMatch(/<th[^>]*>Cliente<\/th>/);
+    expect(html).not.toContain('aria-label="Ordenar por Cliente"');
     expect(render('web--70')).toMatch(/<td[^>]*><button[^>]*aria-label="Ver remito WEB--70"[^>]*>WEB--70<\/button><\/td>/);
     expect(render('3--340')).toContain('No hay remitos que coincidan con la búsqueda.');
   });
@@ -144,7 +144,7 @@ describe('Control administrativo', () => {
     const html = render();
     expect(html).toMatch(/<dt[^>]*>Web coincide con anulado<\/dt><dd[^>]*>9<\/dd>/);
     expect(html).toMatch(/<button[^>]*aria-selected="true"[^>]*>Web coincide con anulado<\/button>/);
-    for (const heading of ['N° remito MASER', 'Fecha', 'Zona', 'Cliente', 'Factura', 'N° remito web', 'Fecha remito', 'Subido', 'Transporte', 'Subido por']) expect(html).toMatch(new RegExp(`<th[^>]*>${heading}</th>`));
+    for (const heading of ['N° remito MASER', 'Fecha', 'Zona', 'Cliente', 'Factura', 'N° remito web', 'Fecha remito', 'Subido', 'Transporte', 'Subido por']) expect(html).toContain(`aria-label="Ordenar por ${heading}"`);
     for (const value of ['8-600', 'COMPROBANTE ANULADO', 'R0008-00000600', 'Transporte Norte', 'María Díaz']) expect(html).toContain(value);
     expect(html).not.toContain('Cliente conciliado');
     expect(render('comprobante anulado')).toContain('R0008-00000600');

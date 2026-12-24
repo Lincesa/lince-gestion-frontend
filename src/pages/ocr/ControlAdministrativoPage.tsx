@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Download } from 'lucide-react';
-import { exportConciliation, getConciliation, getMaserImports, uploadMaserImport } from '@/api/controlAdministrativo';
+import { exportConciliation, getConciliation, getMaserImports, setFaltanteJustification, uploadMaserImport } from '@/api/controlAdministrativo';
 import { useAppSelector } from '@/store';
-import type { Conciliation, MaserCompany, MaserImport } from '@/types/controlAdministrativo.types';
+import type { Conciliation, FaltanteKind, FaltanteReason, MaserCompany, MaserImport } from '@/types/controlAdministrativo.types';
 import { canManageOcrAnnul } from '@/utils/remitoAnnul';
 import { ConciliationResults, type ConciliationCategory } from './components/ConciliationResults';
 import { companyLabels, ControlTabs, formatMonth, MaserImportCard } from './components/ControlAdministrativoCards';
@@ -23,7 +23,8 @@ function requestError(error: unknown, fallback: string) {
   return error instanceof Error && error.message ? `${fallback} ${error.message}` : fallback;
 }
 
-function ConciliationPanel({ month, company, category, search, onCategoryChange, onSearchChange }: {
+function ConciliationPanel({ month, company, category, search, onCategoryChange, onSearchChange, canManage = false }: {
+  canManage?: boolean;
   month: string;
   company?: MaserCompany;
   category: ConciliationCategory;
@@ -45,8 +46,13 @@ function ConciliationPanel({ month, company, category, search, onCategoryChange,
 
   if (error) return <p role="alert" className={alertClass}>{error}</p>;
   if (!result) return <p role="status" className="text-sm text-muted-foreground">Cargando conciliación…</p>;
+  // Justifying reloads the month so lists and counters come from the server.
+  const justify = async (kind: FaltanteKind, faltante: string, reason: FaltanteReason | null, comment?: string) => {
+    await setFaltanteJustification(month, kind, faltante, reason, comment);
+    setResult(await getConciliation(month, company));
+  };
   return <ConciliationResults result={result} category={category} search={search}
-    onCategoryChange={onCategoryChange} onSearchChange={onSearchChange} />;
+    onCategoryChange={onCategoryChange} onSearchChange={onSearchChange} onJustify={canManage ? justify : undefined} />;
 }
 
 export function ControlAdministrativoPage() {
@@ -171,7 +177,7 @@ export function ControlAdministrativoPage() {
             {importsStatus}
             {monthFilters}
             {exportError && <p role="alert" className={alertClass}>{exportError}</p>}
-            {month ? <ConciliationPanel key={`${month}:${company}:${revision}`} month={month} company={company || undefined}
+            {month ? <ConciliationPanel key={`${month}:${company}:${revision}`} canManage={canManage} month={month} company={company || undefined}
               category={category} search={search} onCategoryChange={setCategory} onSearchChange={setSearch} />
               : !loadingImports && !importsError && <p className="text-sm text-muted-foreground">No hay meses importados para conciliar.</p>}
           </div>
