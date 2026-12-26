@@ -2028,8 +2028,8 @@ const CFG_TABS = {
   parametros: { titulo: 'Parámetros' },
   flota: { titulo: 'Flota', hint: 'Un renglón por camión. Las tarjetas YPF que no estén acá se ignoran. Capacidad: suma de todos los tanques (activa el control de litros y el stock al cierre).', clave: 'flota',
     cols: [['Dominio', 'text'], ['Marca', 'text'], ['Modelo', 'text'], ['Anio', 'number', 'Año'], ['Capacidad', 'number', 'Capacidad total tanques (L)']] },
-  asignaciones: { titulo: 'Asignaciones', hint: 'Qué chofer maneja cada camión y desde/hasta cuándo. Hasta vacío = asignación vigente. Dentro de un mismo camión las fechas no se pueden superponer (si se superponen, gana la primera fila). Para un camión en taller, usar el chofer TALLER. No borrar filas viejas: son el historial.', clave: 'asignaciones',
-    cols: [['Dominio', 'text'], ['Chofer', 'text'], ['Desde', 'date'], ['Hasta', 'date']] },
+  asignaciones: { titulo: 'Asignaciones', hint: 'Qué chofer maneja cada camión y desde/hasta cuándo. La asignación vigente se marca EN USO (sin fecha Hasta); para terminarla, destildá En uso y cargá la fecha. Dentro de un mismo camión las fechas no se pueden superponer (si se superponen, gana la primera fila). Para un camión en taller, usar el chofer TALLER. No borrar filas viejas: son el historial.', clave: 'asignaciones',
+    cols: [['Dominio', 'text'], ['Chofer', 'text'], ['Desde', 'date'], ['Hasta', 'fin']] },
   alias: { titulo: 'Alias', hint: 'Patentes escritas de otra forma en el Form y el dominio correcto.', clave: 'alias', cols: [['Alias', 'text'], ['Dominio', 'text'], ['Comentario', 'text']] },
   alertas: { titulo: 'Alertas', hint: 'Prioridad de cada tipo de alerta y si se muestra en el tablero (con su orden).', clave: 'configAlertas', fija: true,
     cols: [['Tipo', 'ro', 'Tipo de alerta'], ['Descripcion', 'ro', 'Qué detecta'], ['Prioridad', ['Alta', 'Media', 'Baja']], ['Mostrar', ['SI', 'NO'], 'Mostrar en tablero'], ['Orden', 'number']] },
@@ -2063,6 +2063,15 @@ function renderConfig() {
       const v = r[c[0]] == null ? '' : r[c[0]];
       if (c[1] === 'ro') return '<td class="wrap small">' + esc(v) + '</td>';
       if (c[1] === 'adj') return '<td style="white-space:nowrap">' + (r.Adjunto && r.Adjunto.id ? '<a href="#" data-adj-open="' + esc(r.Adjunto.id) + '">📎 ' + esc(r.Adjunto.nombre) + '</a> <button class="btn danger" data-adj-del="' + i + '" title="Quitar archivo">✕</button>' : '<button class="btn" data-adj-add="' + i + '">📎 Adjuntar</button>') + '</td>';
+      // Hasta of an assignment: empty means the truck is still in use (Trello #126).
+      if (c[1] === 'fin') {
+        const abierta = !v && !(S.finAbierta && S.finAbierta[i]);
+        const tilde = '<label title="Asignación vigente: sin fecha Hasta" style="display:flex;align-items:center;gap:6px;flex:none;cursor:pointer;'
+          + (abierta ? 'padding:4px 10px;border-radius:999px;background:rgba(34,197,94,.18);color:#22c55e;font-weight:700' : 'color:#9ca3af;font-size:12px') + '">'
+          + '<input type="checkbox" data-fin="' + i + '"' + (abierta ? ' checked' : '') + ' style="width:16px;min-width:0;height:16px;margin:0;padding:0;flex:none">' + (abierta ? 'EN USO' : 'En uso') + '</label>';
+        const fecha = abierta ? '' : '<input type="date" data-i="' + i + '" data-k="' + c[0] + '" value="' + esc(v) + '" style="flex:1;min-width:140px">';
+        return '<td><div style="display:flex;align-items:center;gap:10px">' + fecha + tilde + '</div></td>';
+      }
       if (Array.isArray(c[1])) return '<td><select data-i="' + i + '" data-k="' + c[0] + '">' + c[1].map((o) => '<option' + (String(v).toUpperCase() === o.toUpperCase() ? ' selected' : '') + '>' + o + '</option>').join('') + '</select></td>';
       const val = c[1] === 'datetime-local' ? String(v).replace(' ', 'T') : v;
       return '<td><input type="' + c[1] + '" data-i="' + i + '" data-k="' + c[0] + '" value="' + esc(val) + '"' + (c[1] === 'number' ? ' step="any"' : '') + '></td>';
@@ -2073,12 +2082,18 @@ function renderConfig() {
   $$('[data-i]', body).forEach((el) => el.onchange = () => {
     const c = T.cols.find((x) => x[0] === el.dataset.k); let v = el.value;
     if (c[1] === 'number') v = v === '' ? null : Number(v);
-    else if (c[1] === 'date') v = v || null;
+    else if (c[1] === 'date' || c[1] === 'fin') v = v || null;
     else if (c[1] === 'datetime-local') v = v ? v.replace('T', ' ') : null;
     else if (['Dominio', 'Chofer', 'Alias'].includes(c[0]) && v) v = v.trim().toUpperCase();
     lista[+el.dataset.i][el.dataset.k] = v; cambioCfg();
   });
-  $$('[data-del]', body).forEach((b) => b.onclick = () => { const r = lista[+b.dataset.del]; if (r && r.Adjunto && r.Adjunto.id) ADJ.del(r.Adjunto.id); lista.splice(+b.dataset.del, 1); cambioCfg(); renderConfig(); });
+  $$('[data-fin]', body).forEach((el) => el.onchange = () => {
+    const i = +el.dataset.fin; S.finAbierta = S.finAbierta || {};
+    if (el.checked) { lista[i].Hasta = null; delete S.finAbierta[i]; cambioCfg(); }
+    else S.finAbierta[i] = true;
+    renderConfig();
+  });
+  $$('[data-del]', body).forEach((b) => b.onclick = () => { const r = lista[+b.dataset.del]; if (r && r.Adjunto && r.Adjunto.id) ADJ.del(r.Adjunto.id); lista.splice(+b.dataset.del, 1); S.finAbierta = {}; cambioCfg(); renderConfig(); });
   $$('[data-adj-add]', body).forEach((b) => b.onclick = () => {
     const inp = $('#inpAdj'); inp.value = '';
     inp.onchange = async () => {
